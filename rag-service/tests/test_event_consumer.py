@@ -61,3 +61,31 @@ def test_invalid_rebuild_event_with_note_id_is_dead_lettered():
     note_handler.assert_not_called()
     rebuild_handler.assert_not_called()
     channel.basic_reject.assert_called_once_with(delivery_tag=9, requeue=False)
+
+
+def no_backoff_settings() -> Settings:
+    return Settings(events_max_attempts=3, events_retry_backoff_seconds=0)
+
+
+def test_handler_failing_every_attempt_is_dead_lettered_without_ack():
+    note_handler = Mock(side_effect=RuntimeError("Ollama unavailable"))
+    consumer = NoteEventConsumer(no_backoff_settings(), note_handler, Mock())
+    channel = Mock()
+
+    consumer._on_message(channel, SimpleNamespace(delivery_tag=11), None, note_event(42))
+
+    assert note_handler.call_count == 3
+    channel.basic_reject.assert_called_once_with(delivery_tag=11, requeue=False)
+    channel.basic_ack.assert_not_called()
+
+
+def test_handler_succeeding_on_retry_is_acknowledged():
+    note_handler = Mock(side_effect=[RuntimeError("Ollama unavailable"), None])
+    consumer = NoteEventConsumer(no_backoff_settings(), note_handler, Mock())
+    channel = Mock()
+
+    consumer._on_message(channel, SimpleNamespace(delivery_tag=12), None, note_event(42))
+
+    assert note_handler.call_count == 2
+    channel.basic_ack.assert_called_once_with(delivery_tag=12)
+    channel.basic_reject.assert_not_called()
