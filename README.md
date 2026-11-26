@@ -80,6 +80,7 @@ Each failure mode in the event flow is covered by a dedicated mechanism:
 - Public demo APIs are intentionally anonymous and shared.
 - Database reset is the only authenticated operation.
 - Notes + summaries are primary data; the vector index is derived and rebuildable.
+- Index reconcile and rebuild are intentionally public so they can be tried in the demo.
 - The demo is optimized for clarity and reliability, not multi-user tenancy.
 
 ## Service documentation

@@ -395,7 +395,7 @@ button {
 .index-menu-hint {
   max-width: 190px;
   margin: 2px 0 7px;
-  color: #7b8580;
+  color: #a4453d;
   font-size: 10px;
   line-height: 1.4;
 }
@@ -1192,7 +1192,7 @@ kbd {
   color: #d4d7de;
 }
 :root[data-theme="dark"] .index-menu-hint {
-  color: #aeb4bf;
+  color: #e6a394;
 }
 :root[data-theme="dark"] .search-box input {
   color: #e7e9ed;
