@@ -10,7 +10,8 @@ from app.api.deps import get_indexing_service
 from app.api.routes import router
 from app.core.config import get_settings
 from app.core.logging_config import configure_logging
-from app.messaging.consumer import NoteEventConsumer
+from app.messaging.consumer import NoteEventConsumer, dead_letter_depth
+from app.services.periodic_reconciler import PeriodicReconciler
 
 configure_logging(get_settings().log_format)
 logger = logging.getLogger(__name__)
@@ -20,11 +21,22 @@ logger = logging.getLogger(__name__)
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     consumer: NoteEventConsumer | None = None
+    reconciler: PeriodicReconciler | None = None
     if settings.rabbitmq_enabled:
         indexing_service = get_indexing_service()
         consumer = NoteEventConsumer(settings, indexing_service.sync_note, indexing_service.rebuild_index)
         consumer.start()
+    if settings.reconcile_interval_seconds > 0:
+        reconciler = PeriodicReconciler(
+            get_indexing_service().reconcile_index,
+            interval_seconds=settings.reconcile_interval_seconds,
+            initial_delay_seconds=settings.reconcile_initial_delay_seconds,
+            dead_letter_depth=(lambda: dead_letter_depth(settings)) if settings.rabbitmq_enabled else None,
+        )
+        reconciler.start()
     yield
+    if reconciler is not None:
+        reconciler.stop()
     if consumer is not None:
         consumer.stop()
 

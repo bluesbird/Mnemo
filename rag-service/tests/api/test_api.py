@@ -38,6 +38,7 @@ class BoomIndexing:
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setenv("RAG_RABBITMQ_ENABLED", "false")
+    monkeypatch.setenv("RAG_RECONCILE_INTERVAL_SECONDS", "0")
     get_settings.cache_clear()
     app.dependency_overrides[get_query_service] = lambda: BoomQuery()
     app.dependency_overrides[get_indexing_service] = lambda: BoomIndexing()

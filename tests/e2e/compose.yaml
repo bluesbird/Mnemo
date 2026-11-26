@@ -62,6 +62,8 @@ services:
       RAG_RABBITMQ_USERNAME: e2e
       RAG_RABBITMQ_PASSWORD: e2e-only
       RAG_LOG_FORMAT: json
+      # The e2e checks prove the event path alone; a reconcile would mask a missed event.
+      RAG_RECONCILE_INTERVAL_SECONDS: "0"
       # Exercise the existing offline word-count fallback, without model/tokenizer downloads.
       HF_HUB_OFFLINE: "1"
       ANONYMIZED_TELEMETRY: "False"

@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     events_dead_letter_queue: str = "rag.note-events.dlq"
     events_max_attempts: int = 3
     events_retry_backoff_seconds: float = 2.0
+    # Safety net for events that were dead-lettered or missed: hash-based, so cheap when nothing changed.
+    reconcile_interval_seconds: float = 900.0  # 0 disables periodic reconciliation
+    reconcile_initial_delay_seconds: float = 30.0
 
     @model_validator(mode="after")
     def validate_chat_provider(self) -> "Settings":

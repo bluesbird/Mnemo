@@ -41,7 +41,7 @@ Each failure mode in the event flow is covered by a dedicated mechanism:
 | Broker unavailable | Outbox retries with exponential backoff; rows are deleted only after a publisher confirm |
 | Duplicate or out-of-order delivery | Idempotent consumer: events trigger a read of the note's current state; unchanged content is skipped by hash |
 | Malformed or repeatedly failing event | Bounded retries with backoff, then dead-lettering to a separate queue |
-| Index drift despite all of the above | Reconciliation compares source hashes with the index and re-indexes or deletes only what differs |
+| Index drift despite all of the above, e.g. dead-lettered events | Periodic reconciliation (shortly after startup, then every 15 minutes) compares source hashes with the index and re-indexes or deletes only what differs; repaired drift and dead-letter queue depth are logged as warnings |
 
 ## What this project demonstrates
 

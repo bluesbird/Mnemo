@@ -187,3 +187,22 @@ class NoteEventConsumer:
             logger.error("Note event '%s' is missing note_id; dead-lettering", event.event_type)
             return None
         return event
+
+
+def dead_letter_depth(settings: Settings) -> int:
+    """Number of messages waiting in the dead-letter queue, read with a short-lived connection."""
+    connection = pika.BlockingConnection(pika.ConnectionParameters(
+        host=settings.rabbitmq_host,
+        port=settings.rabbitmq_port,
+        credentials=pika.PlainCredentials(settings.rabbitmq_username, settings.rabbitmq_password),
+        connection_attempts=1,
+        socket_timeout=5,
+    ))
+    try:
+        declared = connection.channel().queue_declare(
+            queue=settings.events_dead_letter_queue, passive=True
+        )
+        return declared.method.message_count
+    finally:
+        if connection.is_open:
+            connection.close()

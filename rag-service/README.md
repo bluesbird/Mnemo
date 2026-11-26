@@ -8,7 +8,24 @@ Python/FastAPI service that maintains the vector index and answers questions wit
 - Consumes note change events from RabbitMQ for incremental sync.
 - Serves retrieval-augmented chat answers with source note references.
 - Summarizes submitted conversation history separately from note retrieval.
+- Reconciles the index periodically, repairing changes the event path missed.
 - Offers manual reconcile/rebuild operations for index recovery.
+
+## Periodic reconciliation
+
+An event is dead-lettered after a few seconds of failed retries, for example
+while Ollama or the Knowledge service restarts. To repair such gaps without
+operator action, the service runs a reconcile 30 seconds after startup and then
+every 15 minutes. Reconcile is hash-based, so it re-embeds only notes that
+changed and costs a single metadata request when nothing did.
+
+- Repaired drift is logged as a warning: it means the event path missed changes.
+- When RabbitMQ is enabled, the dead-letter queue depth is checked after each
+  run and logged as a warning whenever it changes. Dead letters are not replayed;
+  inspect and purge them once the cause is fixed.
+- `RAG_RECONCILE_INTERVAL_SECONDS` (default `900`; `0` disables) and
+  `RAG_RECONCILE_INITIAL_DELAY_SECONDS` (default `30`) configure it. The e2e
+  stack disables it so its checks prove the event path on its own.
 
 ## Main API
 

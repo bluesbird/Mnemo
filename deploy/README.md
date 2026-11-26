@@ -224,10 +224,13 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml exec -T rabbitmq \
 Pending rows survive Knowledge service/broker restarts and reset never clears them. Check broker
 connectivity and the RAG service queue/bindings if rows keep retrying. Do not delete pending
 rows to clear an error. Once delivery succeeds, an empty outbox means broker
-acceptance, not finished indexing. Check `rag.note-events.dlq` and RAG service logs for
-consumer failures; after fixing the cause, use the UI's reconcile/rebuild to repair
-the derived index. The outbox does not replace PostgreSQL/RabbitMQ volume backups,
-recover a lost index automatically, or provide exactly-once delivery.
+acceptance, not finished indexing. Events the RAG service cannot process within a
+few seconds of retries are dead-lettered to `rag.note-events.dlq`. The RAG service
+reconciles the index 30 seconds after startup and every 15 minutes, so such gaps
+are repaired automatically; repaired drift and a changed dead-letter queue depth
+appear as warnings in its logs. Dead letters are not replayed: inspect them and
+the RAG service logs, fix the cause, then purge the queue. The outbox does not
+replace PostgreSQL/RabbitMQ volume backups or provide exactly-once delivery.
 
 ## Nightly index reconciliation
 
@@ -235,7 +238,9 @@ The VPS has a `mnemo-agent` user cron job at **04:00 in the server's timezone**
 (`Europe/Berlin`, including daylight-saving changes). It calls the existing
 reconcile endpoint through the loopback UI proxy, not the rebuild endpoint.
 Unchanged notes are skipped; missing/changed notes and stale index entries are
-repaired without regenerating the entire index.
+repaired without regenerating the entire index. The RAG service's own periodic
+reconciliation (every 15 minutes) is the primary repair path; the cron job is an
+independent check that also leaves a daily log entry outside the containers.
 
 The source script is `deploy/reconcile-index.sh`. The installed copy and log
 are outside the deployment checkout so normal Git updates do not remove them:
