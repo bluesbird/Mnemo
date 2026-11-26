@@ -120,6 +120,23 @@ it.each([false, true])("confirms and discards changes before opening chat (new n
   expect(notesApi.updateNote).not.toHaveBeenCalled();
 });
 
+it("disables Ask Chatbot while the chat is already shown", async () => {
+  const note = {
+    id: 1, title: "Saved note", content: "Saved content", summary: null,
+    createdAt: "2026-10-20T00:00:00", updatedAt: "2026-10-20T00:00:00",
+  };
+  vi.mocked(notesApi.listNotes).mockResolvedValue([note]);
+  render(<App />);
+  const askChat = () => screen.getByRole("button", { name: "Ask Chatbot" }) as HTMLButtonElement;
+
+  fireEvent.click(await screen.findByText(note.title));
+  expect(askChat().disabled).toBe(false);
+
+  fireEvent.click(askChat());
+  await screen.findByRole("heading", { name: "Ask anything about your notes." });
+  expect(askChat().disabled).toBe(true);
+});
+
 it("requests a summary only on demand and clears it after saving edits", async () => {
   const note = {
     id: 1,

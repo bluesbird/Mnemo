@@ -11,6 +11,8 @@ type NoteListProps = {
   onSelect: (note: Note) => void;
   onCreate: () => void;
   onAskChat: () => void;
+  /** The chat is already shown, so "Ask Chatbot" has nothing to do. */
+  chatActive: boolean;
 };
 
 export function NoteList({
@@ -23,6 +25,7 @@ export function NoteList({
   onSelect,
   onCreate,
   onAskChat,
+  chatActive,
 }: NoteListProps) {
   return (
     <aside className="note-sidebar">
@@ -36,6 +39,8 @@ export function NoteList({
           className="ask-chat-button"
           type="button"
           onClick={onAskChat}
+          disabled={chatActive}
+          title={chatActive ? "The chatbot is already open" : undefined}
         >
           Ask Chatbot
         </button>

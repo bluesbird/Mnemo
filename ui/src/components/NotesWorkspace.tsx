@@ -22,6 +22,7 @@ export function NotesWorkspace({ notes, chatWorkspace }: NotesWorkspaceProps) {
         onSelect={notes.selectNoteGuarded}
         onCreate={notes.startNewNoteGuarded}
         onAskChat={notes.closeEditorGuarded}
+        chatActive={notes.selectedId === null && !notes.isNew}
       />
       <NoteEditor
         note={notes.selectedNote}

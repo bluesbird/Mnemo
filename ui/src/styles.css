@@ -587,9 +587,13 @@ h1 span {
   color: var(--green);
   font-size: 12px;
 }
-.ask-chat-button:hover {
+.ask-chat-button:not(:disabled):hover {
   background: var(--pale-green);
   border-color: var(--green);
+}
+.ask-chat-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 .new-button:hover,
 .save-button:not(:disabled):hover {
@@ -1314,7 +1318,7 @@ kbd {
   color: #fff;
 }
 :root[data-theme="dark"] .new-button:hover,
-:root[data-theme="dark"] .ask-chat-button:hover,
+:root[data-theme="dark"] .ask-chat-button:not(:disabled):hover,
 :root[data-theme="dark"] .save-button:not(:disabled):hover {
   background: #53667c;
 }
