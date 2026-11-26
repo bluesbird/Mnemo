@@ -1,83 +1,41 @@
-import type { FormEvent, ReactNode } from "react";
-import type { Note, NoteDraft } from "../types/note";
+import type { ReactNode } from "react";
+import type { NotesState } from "../hooks/useNotes";
 import { NoteEditor } from "./NoteEditor";
 import { NoteList } from "./NoteList";
 
 type NotesWorkspaceProps = {
-  notes: Note[];
-  filteredNotes: Note[];
-  selectedId: number | null;
-  selectedNote: Note | null;
-  draft: NoteDraft;
-  isNew: boolean;
-  search: string;
-  loading: boolean;
-  saving: boolean;
-  summarizing: boolean;
-  error: string;
-  hasUnsavedChanges: boolean;
-  sourcePassages?: string[];
-  onSearchChange: (value: string) => void;
-  onSelect: (note: Note) => void;
-  onCreate: () => void;
-  onAskChat: () => void;
-  onDraftChange: (draft: NoteDraft) => void;
-  onSave: (event: FormEvent<HTMLFormElement>) => void;
-  onDelete: () => void;
-  onSummarize: () => void;
+  notes: NotesState;
+  /** Shown in the editor area while no note is open. */
   chatWorkspace: ReactNode;
 };
 
-export function NotesWorkspace({
-  notes,
-  filteredNotes,
-  selectedId,
-  selectedNote,
-  draft,
-  isNew,
-  search,
-  loading,
-  saving,
-  summarizing,
-  error,
-  hasUnsavedChanges,
-  sourcePassages = [],
-  onSearchChange,
-  onSelect,
-  onCreate,
-  onAskChat,
-  onDraftChange,
-  onSave,
-  onDelete,
-  onSummarize,
-  chatWorkspace,
-}: NotesWorkspaceProps) {
+export function NotesWorkspace({ notes, chatWorkspace }: NotesWorkspaceProps) {
   return (
     <section className="workspace" aria-label="Notes">
       <NoteList
-        notes={filteredNotes}
-        totalCount={notes.length}
-        selectedId={selectedId}
-        loading={loading}
-        search={search}
-        onSearchChange={onSearchChange}
-        onSelect={onSelect}
-        onCreate={onCreate}
-        onAskChat={onAskChat}
+        notes={notes.filteredNotes}
+        totalCount={notes.notes.length}
+        selectedId={notes.selectedId}
+        loading={notes.loading}
+        search={notes.search}
+        onSearchChange={notes.setSearch}
+        onSelect={notes.selectNoteGuarded}
+        onCreate={notes.startNewNoteGuarded}
+        onAskChat={notes.closeEditorGuarded}
       />
       <NoteEditor
-        note={selectedNote}
-        isNew={isNew}
-        draft={draft}
-        saving={saving}
-        summarizing={summarizing}
-        hasUnsavedChanges={hasUnsavedChanges}
-        sourcePassages={sourcePassages}
-        error={error}
-        onDraftChange={onDraftChange}
-        onSave={onSave}
-        onDelete={onDelete}
-        onSummarize={onSummarize}
+        note={notes.selectedNote}
+        isNew={notes.isNew}
+        draft={notes.draft}
+        saving={notes.saving}
+        summarizing={notes.summarizing}
+        hasUnsavedChanges={notes.hasUnsavedChanges}
+        sourcePassages={notes.sourcePassages}
+        error={notes.error}
+        onDraftChange={notes.setDraft}
+        onSave={(event) => void notes.saveNote(event)}
+        onDelete={() => void notes.deleteNote()}
+        onSummarize={() => void notes.summarizeNote()}
         emptyState={chatWorkspace}
       />
     </section>
