@@ -26,12 +26,22 @@ Data flows both synchronously and asynchronously. User actions (CRUD, summarizat
 chat, and manual reconciliation or rebuild) use HTTP through the UI proxy. 
 The Knowledge Service also publishes note-change and index-rebuild events to 
 RabbitMQ, allowing the RAG Service to keep the index synchronized incrementally 
-or rebuild it when requested. Note events trigger a read of the note's current
-state, so duplicate or out-of-order deliveries are safe. The PostgreSQL outbox
-retries failed publishes; reconcile and rebuild operations repair index drift.
+or rebuild it when requested.
 
 In this deployment, Ollama generates embeddings, while Groq handles text generation 
 for summaries and RAG answers.
+
+### Failure handling
+
+Each failure mode in the event flow is covered by a dedicated mechanism:
+
+| Failure | Mechanism |
+| --- | --- |
+| Crash between the database write and the event publish | Transactional outbox: note and event are committed in one transaction |
+| Broker unavailable | Outbox retries with exponential backoff; rows are deleted only after a publisher confirm |
+| Duplicate or out-of-order delivery | Idempotent consumer: events trigger a read of the note's current state; unchanged content is skipped by hash |
+| Malformed or repeatedly failing event | Bounded retries with backoff, then dead-lettering to a separate queue |
+| Index drift despite all of the above | Reconciliation compares source hashes with the index and re-indexes or deletes only what differs |
 
 ## What this project demonstrates
 
