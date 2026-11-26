@@ -26,9 +26,12 @@ Deployment Nginx limits each client IP to 30 chat requests/minute (burst 20),
 Note writes are every non-GET/HEAD/OPTIONS request to the Knowledge API: creates,
 updates, deletes and admin reset attempts. Reading notes is not limited. It allows at most two concurrent
 model-backed HTTP operations across all clients. Reconcile and rebuild are each
-limited globally to one request/minute. Requests larger than 256 KiB are rejected;
-Note titles are limited to 70 characters, note bodies to 5,000 and chat questions
-to 500 in both local and deployed apps. Chat answers are limited to 256 tokens.
+limited globally to one request/minute. Requests larger than 256 KiB are rejected,
+including chat requests. Note titles are limited to 70 characters, note bodies to
+5,000 and chat questions to 500 in both local and deployed apps. A chat request
+carries at most 50 earlier messages, and a chat summary uses at most four model
+calls; long chats are summarized from their most recent part. Chat answers are
+limited to 256 tokens.
 Knowledge service summarization allows 2,048 generated tokens in one call per button press.
 Groq reasoning is disabled for both services. Empty or incomplete summaries
 return an HTTP 502 error and leave the note's existing summary unchanged.

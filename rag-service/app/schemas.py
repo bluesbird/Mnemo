@@ -46,10 +46,17 @@ class ChatHistoryMessage(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
 
 
+# Clients send at most this many earlier messages; answers use only the last few,
+# and chat summaries are bounded separately by RAG_CHAT_SUMMARY_MAX_CALLS.
+CHAT_HISTORY_MAX_MESSAGES = 50
+
+
 class ChatQueryRequest(BaseModel):
     question: str = Field(min_length=1, max_length=500)
     top_k: int | None = Field(default=None, ge=1, le=20)
-    history: list[ChatHistoryMessage] = Field(default_factory=list, max_length=500)
+    history: list[ChatHistoryMessage] = Field(
+        default_factory=list, max_length=CHAT_HISTORY_MAX_MESSAGES
+    )
 
 
 class ChatSourceReference(BaseModel):

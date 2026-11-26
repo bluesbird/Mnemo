@@ -109,10 +109,11 @@ def test_question_length_boundary():
 
 def test_chat_history_is_bounded_and_validated():
     from pydantic import ValidationError
-    from app.schemas import ChatQueryRequest
+    from app.schemas import CHAT_HISTORY_MAX_MESSAGES, ChatQueryRequest
 
-    history = [{"role": "user", "content": "Earlier question"}] * 500
-    assert len(ChatQueryRequest(question="Follow-up", history=history).history) == 500
+    assert CHAT_HISTORY_MAX_MESSAGES == 50
+    history = [{"role": "user", "content": "Earlier question"}] * CHAT_HISTORY_MAX_MESSAGES
+    assert len(ChatQueryRequest(question="Follow-up", history=history).history) == 50
     with pytest.raises(ValidationError):
         ChatQueryRequest(question="Follow-up", history=history + history[:1])
     with pytest.raises(ValidationError):

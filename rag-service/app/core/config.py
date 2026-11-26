@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     chat_num_predict: int = 256
     chat_temperature: float = 0.1
     chat_think: bool = False
+    # Upper bound on model calls for one chat-summary request; long chats are summarized
+    # from their most recent part. With the 60 s provider timeout this stays under the
+    # gateway's 300 s proxy timeout.
+    chat_summary_max_calls: int = Field(default=4, ge=1)
     query_instruction_prefix: str = (
         "Instruct: Given a question, retrieve notes that answer it\nQuery:"
     )

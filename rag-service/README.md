@@ -69,6 +69,9 @@ All variables are `RAG_`-prefixed.
 - `RAG_EMBEDDING_MODEL` (default `qwen3-embedding:0.6b`)
 - `RAG_CHAT_MODEL` (default `qwen3:4b`)
 - `RAG_CHAT_NUM_CTX` (default `4096`), `RAG_CHAT_NUM_PREDICT` (default `256`)
+- `RAG_CHAT_SUMMARY_MAX_CALLS` (default `4`): upper bound on model calls for one
+  chat summary. Requests carry at most 50 history messages; if a chat does not fit
+  into this many calls, only its most recent part is summarized.
 - `RAG_CHUNK_SIZE_TOKENS`, `RAG_CHUNK_OVERLAP_TOKENS`
 - `RAG_RABBITMQ_ENABLED` + RabbitMQ host/queue settings
 - `RAG_LOG_FORMAT=text|json`

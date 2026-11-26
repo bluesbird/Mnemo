@@ -30,6 +30,8 @@ _SUMMARY_INSTRUCTION = (
     "information. Return only the summary."
 )
 
+_COMPLETION_INSTRUCTION = "\n\nWrite the complete summary for the user."
+
 
 def is_chat_summary_request(client: ChatClient, question: str) -> bool:
     messages = [
@@ -42,12 +44,48 @@ def is_chat_summary_request(client: ChatClient, question: str) -> bool:
     return intent == "conversation"
 
 
+def _truncate_utf8(text: str, max_bytes: int) -> str:
+    """Longest prefix of text within max_bytes; never splits a character."""
+    return text.encode("utf-8")[:max_bytes].decode("utf-8", errors="ignore")
+
+
+def _recent_tail(transcript: str, max_bytes: int) -> str:
+    """Most recent part of the transcript within max_bytes, starting at a message when possible.
+
+    Message contents are JSON-encoded, so a raw newline only ever separates two messages.
+    """
+    encoded = transcript.encode("utf-8")
+    if len(encoded) <= max_bytes:
+        return transcript
+    tail = encoded[-max_bytes:].decode("utf-8", errors="ignore")
+    boundary = tail.find("\n")
+    return tail[boundary + 1:] if boundary != -1 else tail
+
+
+def _summary_messages(question: str, previous_summary: str, segment: str) -> list[dict[str, str]]:
+    header = (
+        f"User's request: {json.dumps(question, ensure_ascii=False)}\n\n"
+        f"Previous summary: {previous_summary}\n\n"
+        "Additional conversation transcript:\n"
+    )
+    return [
+        {"role": "system", "content": _SUMMARY_INSTRUCTION},
+        {"role": "user", "content": header + segment + _COMPLETION_INSTRUCTION},
+    ]
+
+
 def summarize_chat(
     client: ChatClient,
     settings: Settings,
     question: str,
     history: list[ChatHistoryMessage],
 ) -> str:
+    """Rolling summary of the chat in at most settings.chat_summary_max_calls model calls.
+
+    Each call gets the next transcript segment plus the previous summary. If the whole
+    transcript does not fit into that many calls, only its most recent part is summarized,
+    so the cost of one request is bounded no matter how long the submitted history is.
+    """
     if not history:
         return NO_CHAT_HISTORY
 
@@ -55,35 +93,33 @@ def summarize_chat(
         f"{message.role}: {json.dumps(message.content, ensure_ascii=False)}"
         for message in history
     )
+    # The previous summary is carried into the next prompt capped at this many bytes, so
+    # every call has the same fixed overhead and the segment budget below is exact.
+    summary_reserve = 4 * settings.chat_num_predict
+    overhead = sum(
+        len(message["content"].encode("utf-8"))
+        for message in _summary_messages(question, "x" * summary_reserve, "")
+    )
+    # UTF-8 bytes conservatively bound input tokens for the Qwen byte-level
+    # tokenizers. Reserve context for generation and message framing too.
+    segment_budget = settings.chat_num_ctx - settings.chat_num_predict - 128 - overhead
+    if segment_budget < 4:
+        raise RuntimeError(
+            "Chat summary context is too small. Increase RAG_CHAT_NUM_CTX "
+            "or reduce RAG_CHAT_NUM_PREDICT."
+        )
+    # A segment can lose up to 3 bytes at a split character, so each call consumes at
+    # least segment_budget - 3 bytes; this tail is therefore consumed within the call limit.
+    max_calls = settings.chat_summary_max_calls
+    transcript = _recent_tail(transcript, max_calls * (segment_budget - 3))
+
     summary = ""
-    while transcript:
-        transcript_header = (
-            f"User's request: {json.dumps(question, ensure_ascii=False)}\n\n"
-            f"Previous summary: {json.dumps(summary, ensure_ascii=False)}\n\n"
-            "Additional conversation transcript:\n"
-        )
-        completion_instruction = "\n\nWrite the complete summary for the user."
-        messages = [
-            {"role": "system", "content": _SUMMARY_INSTRUCTION},
-            {
-                "role": "user",
-                "content": transcript_header + completion_instruction,
-            },
-        ]
-        # UTF-8 bytes conservatively bound input tokens for the Qwen byte-level
-        # tokenizers. Reserve context for generation and message framing too.
-        available = (
-            settings.chat_num_ctx - settings.chat_num_predict - 128
-            - sum(len(message["content"].encode("utf-8")) for message in messages)
-        )
-        if available < 4:
-            raise RuntimeError(
-                "Chat summary context is too small. Increase RAG_CHAT_NUM_CTX "
-                "or reduce RAG_CHAT_NUM_PREDICT."
-            )
-        segment = transcript.encode("utf-8")[:available].decode("utf-8", errors="ignore")
+    for _ in range(max_calls):
+        previous = _truncate_utf8(json.dumps(summary, ensure_ascii=False), summary_reserve)
+        segment = _truncate_utf8(transcript, segment_budget)
         # Advance only by decoded characters; retain any split Unicode character.
         transcript = transcript[len(segment):]
-        messages[-1]["content"] = transcript_header + segment + completion_instruction
-        summary = client.complete(messages)
-    return summary
+        summary = client.complete(_summary_messages(question, previous, segment))
+        if not transcript:
+            return summary
+    raise RuntimeError("Chat summary exceeded its model call limit.")

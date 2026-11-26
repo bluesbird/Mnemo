@@ -191,22 +191,22 @@ describe("ChatWorkspace input", () => {
     const spy = vi
       .spyOn(chatApi, "queryChat")
       .mockResolvedValue({ answer: "Summary.", sources: [] });
-    const messages: ChatMessage[] = Array.from({ length: 503 }, (_, index) => ({
+    const messages: ChatMessage[] = Array.from({ length: 53 }, (_, index) => ({
       id: String(index),
       role: index % 2 === 0 ? "user" : "assistant",
       text: `message ${index}`,
       sources: [],
-      isError: index === 501,
+      isError: index === 51,
     }));
     const { box } = renderChat(vi.fn(), messages);
 
-    expect(screen.getByText(/Only the latest 500 messages/)).toBeTruthy();
+    expect(screen.getByText(/Only the latest 50 messages/)).toBeTruthy();
     fireEvent.change(box, { target: { value: "What have we covered so far?" } });
     fireEvent.keyDown(box, { key: "Enter" });
 
     expect(spy).toHaveBeenCalledWith({
       question: "What have we covered so far?",
-      history: messages.filter((message) => !message.isError).slice(-500)
+      history: messages.filter((message) => !message.isError).slice(-50)
         .map(({ role, text }) => ({ role, content: text })),
     });
   });

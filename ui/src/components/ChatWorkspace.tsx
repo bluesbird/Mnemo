@@ -8,6 +8,9 @@ import {
   uniqueSources,
 } from "../utils/sources";
 
+// Must not exceed the RAG service's CHAT_HISTORY_MAX_MESSAGES.
+const CHAT_HISTORY_LIMIT = 50;
+
 type ChatWorkspaceProps = {
   messages: ChatMessage[];
   onMessagesChange: (messages: ChatMessage[]) => void;
@@ -93,7 +96,7 @@ export function ChatWorkspace({
     try {
       const history = historyMessages
         .filter((message) => !message.isError)
-        .slice(-500)
+        .slice(-CHAT_HISTORY_LIMIT)
         .map(({ role, text }) => ({ role, content: text }));
       const response = await queryChat({ question: trimmed, history });
       const assistantMessage: ChatMessage = {
@@ -231,9 +234,10 @@ export function ChatWorkspace({
         )}
       </header>
 
-      {messages.filter((message) => !message.isError).length > 500 && (
+      {messages.filter((message) => !message.isError).length > CHAT_HISTORY_LIMIT && (
         <p role="status" className="chat-index-feedback">
-          Only the latest 500 messages are available for chat summaries.
+          Only the latest {CHAT_HISTORY_LIMIT} messages are sent with each question;
+          summaries of long chats cover their most recent part.
         </p>
       )}
 
