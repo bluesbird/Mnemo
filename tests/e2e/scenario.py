@@ -5,6 +5,7 @@ import json
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 KNOWLEDGE_API = "http://knowledge-service:8080/api/v1/notes"
 ADMIN_RESET = "http://knowledge-service:8080/api/v1/admin/reset-database"
@@ -13,6 +14,16 @@ BROKER = "http://rabbitmq:15672/api/queues/%2F/"
 AUTH = "Basic " + base64.b64encode(b"e2e:e2e-only").decode()
 RESET_KEY = "e2e-reset-key-that-is-long-enough-for-test"
 NO_ANSWER = "I don't know based on the provided notes."
+
+
+def starter_note_count():
+    # In the test container the catalog is mounted next to this script (see compose.yaml);
+    # on the host it is read from the Knowledge service resources.
+    here = Path(__file__).resolve().parent
+    path = here / "starter-notes.json"
+    if not path.exists():
+        path = here.parents[1] / "knowledge-service" / "src" / "main" / "resources" / "starter-notes.json"
+    return len(json.loads(path.read_text(encoding="utf-8")))
 
 
 def request(url, method="GET", payload=None, expected=200, headers=None):
@@ -148,13 +159,13 @@ def main():
     )
     assert reset == {
         "status": "reset",
-        "restoredNoteCount": 10,
+        "restoredNoteCount": starter_note_count(),
         "indexRebuild": "queued",
     }, reset
 
     def starter_data_restored():
         restored = request(KNOWLEDGE_API)
-        assert len(restored) == 10, restored
+        assert len(restored) == starter_note_count(), restored
         assert any(note["title"] == "Attention Is All You Need" for note in restored), restored
         return True
 

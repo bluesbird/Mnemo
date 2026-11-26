@@ -3,6 +3,11 @@
 import json
 import subprocess
 import time
+from pathlib import Path
+
+STARTER_NOTES = (Path(__file__).resolve().parents[2]
+                 / "knowledge-service" / "src" / "main" / "resources" / "starter-notes.json")
+STARTER_NOTE_COUNT = len(json.loads(STARTER_NOTES.read_text(encoding="utf-8")))
 
 
 def run(command, env):
@@ -109,10 +114,10 @@ request('/notes', 'POST', {{'title': 'Recovery create', 'content': 'Created whil
     compose("stop", "rabbitmq")
     api("request('/notes', 'POST', {'title': 'Pending before reset', 'content': 'Disposable'})")
     pending = sql("SELECT event_id FROM note_outbox")
-    api("""
+    api(f"""
 reset = request('/admin/reset-database', 'POST')
-assert reset == {'status': 'reset', 'restoredNoteCount': 10, 'indexRebuild': 'queued'}, reset
-assert len(request('/notes')) == 10
+assert reset == {{'status': 'reset', 'restoredNoteCount': {STARTER_NOTE_COUNT}, 'indexRebuild': 'queued'}}, reset
+assert len(request('/notes')) == {STARTER_NOTE_COUNT}
 """)
     assert sql("SELECT count(*) FROM note_outbox") == "2"
     assert pending in sql("SELECT event_id FROM note_outbox")

@@ -201,7 +201,7 @@ deleting all stored Mnemo application/index data is intended. Keep
 `deploy/.env` private and out of version control.
 
 On first startup, the `starter-data` job reads the same canonical note catalog
-used by reset and creates the ten fictional notes only if Knowledge service's note list is
+used by reset and creates the fictional starter notes only if Knowledge service's note list is
 empty. Existing notes are left untouched. The UI waits for this one-shot job to
 complete before accepting public requests;
 inspect its result with:

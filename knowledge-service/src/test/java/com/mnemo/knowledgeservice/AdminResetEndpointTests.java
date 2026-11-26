@@ -2,6 +2,7 @@ package com.mnemo.knowledgeservice;
 
 import com.mnemo.knowledgeservice.knowledgehub.domain.Note;
 import com.mnemo.knowledgeservice.knowledgehub.api.AdminController;
+import com.mnemo.knowledgeservice.knowledgehub.application.StarterNoteCatalog;
 import com.mnemo.knowledgeservice.knowledgehub.persistence.NoteRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,9 @@ class AdminResetEndpointTests {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private StarterNoteCatalog starterNoteCatalog;
+
     @AfterEach
     void cleanup() {
         jdbc.update("DELETE FROM note_outbox");
@@ -47,7 +51,8 @@ class AdminResetEndpointTests {
         var response = adminController.resetDatabase("test-reset-key-that-is-long-enough-for-tests");
         assertEquals(202, response.getStatusCode().value());
         assertEquals("reset", response.getBody().status());
-        assertEquals(10, response.getBody().restoredNoteCount());
+        int starterCount = starterNoteCatalog.notes().size();
+        assertEquals(starterCount, response.getBody().restoredNoteCount());
         assertEquals("queued", response.getBody().indexRebuild());
 
         long noteCount = noteRepository.count();
@@ -55,7 +60,7 @@ class AdminResetEndpointTests {
                 .filter(stored -> "Attention Is All You Need".equals(stored.getTitle()))
                 .count();
 
-        assertEquals(10, noteCount);
+        assertEquals(starterCount, noteCount);
         assertEquals(1, attentionCount);
     }
 }

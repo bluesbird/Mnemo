@@ -2,6 +2,7 @@ package com.mnemo.knowledgeservice;
 
 import com.mnemo.knowledgeservice.knowledgehub.application.DatabaseResetService;
 import com.mnemo.knowledgeservice.knowledgehub.application.NoteService;
+import com.mnemo.knowledgeservice.knowledgehub.application.StarterNoteCatalog;
 import com.mnemo.knowledgeservice.knowledgehub.messaging.*;
 import com.mnemo.knowledgeservice.knowledgehub.persistence.NoteRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -29,6 +30,7 @@ class NoteOutboxTests {
     @Autowired NoteService notes;
     @Autowired NoteRepository repository;
     @Autowired DatabaseResetService reset;
+    @Autowired StarterNoteCatalog starterNotes;
     @Autowired NoteEventPublisher publisher;
     @Autowired NoteOutboxStore store;
     @Autowired JdbcTemplate jdbc;
@@ -49,7 +51,7 @@ class NoteOutboxTests {
         assertEquals(0, repository.count());
         assertEquals(List.of("NoteCreated", "NoteDeleted", "NoteUpdated"),
                 jdbc.queryForList("SELECT event_type FROM note_outbox ORDER BY event_type", String.class));
-        assertEquals(10, reset.reset());
+        assertEquals(starterNotes.notes().size(), reset.reset());
         assertEquals(4, pendingCount());
         assertEquals(1, jdbc.queryForObject(
                 "SELECT count(*) FROM note_outbox WHERE event_type='IndexRebuildRequested' AND note_id IS NULL",

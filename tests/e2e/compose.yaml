@@ -113,6 +113,7 @@ services:
     volumes:
       - ./scenario.py:/tests/scenario.py:ro
       - ./proxy_smoke.py:/tests/proxy_smoke.py:ro
+      - ../../knowledge-service/src/main/resources/starter-notes.json:/tests/starter-notes.json:ro
     command: ["python", "-u", "scenario.py"]
     profiles: ["test"]
 
