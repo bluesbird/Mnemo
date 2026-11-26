@@ -18,29 +18,36 @@ to that server and those ports are reachable.
 
 ## Resource limits
 
-The shared collection allows at most 100 notes, including starter notes.
-Creation at the limit returns HTTP 409; editing and deleting remain available.
+Rate limits, set in Nginx and turned off in the local Compose stack:
 
-Deployment Nginx limits each client IP to 30 chat requests/minute (burst 20),
-10 summarization requests/minute (burst 5), and 20 note writes/minute (burst 10).
-Note writes are every non-GET/HEAD/OPTIONS request to the Knowledge API: creates,
-updates, deletes and admin reset attempts. Reading notes is not limited. It allows at most two concurrent
-model-backed HTTP operations across all clients. Reconcile and rebuild are each
-limited globally to one request/minute. Requests larger than 256 KiB are rejected,
-including chat requests. Note titles are limited to 70 characters, note bodies to
-5,000 and chat questions to 500 in both local and deployed apps. A chat request
-carries at most 50 earlier messages, and a chat summary uses at most four model
-calls; long chats are summarized from their most recent part. Chat answers are
-limited to 256 tokens.
-Knowledge service summarization allows 2,048 generated tokens in one call per button press.
-Groq reasoning is disabled for both services. Empty or incomplete summaries
-return an HTTP 502 error and leave the note's existing summary unchanged.
-These deployment-only limits are disabled in the root local-development Compose
-stack. Caddy replaces the forwarded client-IP header, and Nginx trusts it only
-from Caddy's fixed address (`172.30.0.2`) on the private proxy network. Dynamic
-addresses, including the UI's, are allocated from `172.30.0.128/25` so they cannot
-claim Caddy's address. The network is external to this stack and is validated
-by `vps-infra`. Do not remove it when updating Mnemo.
+| What | Limit |
+| --- | --- |
+| Chat | 30 requests/minute per IP (burst 20) |
+| Note summarization | 10 requests/minute per IP (burst 5) |
+| Note writes (any non-GET request, including reset attempts) | 20 requests/minute per IP (burst 10) |
+| Reconcile, rebuild | 1 request/minute each, across all users |
+| Model-backed requests running at once | 2, across all users |
+| Request size | 256 KiB |
+
+Limits that apply everywhere:
+
+| What | Limit |
+| --- | --- |
+| Notes in the shared collection | 100, including starter notes (HTTP 409 at the limit) |
+| Note title / body | 70 / 5,000 characters |
+| Chat question | 500 characters |
+| Chat history per request | 50 messages |
+| Chat answer | 256 tokens |
+| Chat recap | 4 model calls; long chats are summarized from their most recent part |
+| Note summary | 2,048 tokens in one call |
+
+Groq reasoning is off for both services. An empty or incomplete summary returns
+HTTP 502 and keeps the note's previous summary.
+
+Caddy sets the client-IP header, and Nginx only trusts it from Caddy's fixed
+address (`172.30.0.2`). Other containers get addresses from `172.30.0.128/25`,
+so they cannot pose as Caddy. The proxy network belongs to `vps-infra`; do not
+remove it when updating Mnemo.
 
 ## AI providers
 
@@ -53,14 +60,14 @@ committed configuration or logs.
 
 Groq receives the title/content of notes being summarized, and questions plus
 retrieved note excerpts for RAG answers. Only use synthetic/non-sensitive data
-in this public deployment. Requests are subject to your organization's shared
-Groq quota. Each note summarization uses one request. A chat question uses one
-request when it is the first in a chat. Follow-up questions use two: one to decide
-whether the user wants a recap of the chat, and one for the answer. A chat recap
-uses the routing request plus at most four summary requests. An answer that
-contains numbers not found in the retrieved notes gets one extra correction request.
-Failures are reported explicitly, with no automatic fallback to local inference
-or application-level retries. Check the account's Limits page for current quotas.
+in this public deployment.
+
+All requests count against the shared Groq quota. A note summary is one request.
+The first chat question is one request, follow-ups are two (one decides whether
+the user wants a recap), and a recap adds up to four. An answer that cites
+numbers missing from the notes costs one more request for a correction.
+Failures are reported as errors; there is no retry or fallback to local models.
+See the Groq account's Limits page for the current quota.
 
 Embeddings remain on host Ollama (`qwen3-embedding:0.6b`) in both environments.
 This preserves Chroma's embedding dimensions and indexing version; switching
@@ -232,14 +239,14 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml exec -T rabbitmq \
 
 Pending rows survive Knowledge service/broker restarts and reset never clears them. Check broker
 connectivity and the RAG service queue/bindings if rows keep retrying. Do not delete pending
-rows to clear an error. Once delivery succeeds, an empty outbox means broker
-acceptance, not finished indexing. Events the RAG service cannot process within a
-few seconds of retries are dead-lettered to `rag.note-events.dlq`. The RAG service
-reconciles the index 30 seconds after startup and every 15 minutes, so such gaps
-are repaired automatically; repaired drift and a changed dead-letter queue depth
-appear as warnings in its logs. Dead letters are not replayed: inspect them and
-the RAG service logs, fix the cause, then purge the queue. The outbox does not
-replace PostgreSQL/RabbitMQ volume backups or provide exactly-once delivery.
+rows to clear an error. An empty outbox means the broker accepted the events,
+not that indexing has finished.
+
+Events the RAG service keeps failing on go to `rag.note-events.dlq`. The index
+repairs itself through the RAG service's reconciliation every 15 minutes; repairs
+show up as warnings in its log. Dead letters are not replayed, so purge the queue
+once the cause is fixed. The outbox is no substitute for volume backups and does
+not give exactly-once delivery.
 
 ## Nightly index reconciliation
 
@@ -247,9 +254,9 @@ The VPS has a `mnemo-agent` user cron job at **04:00 in the server's timezone**
 (`Europe/Berlin`, including daylight-saving changes). It calls the existing
 reconcile endpoint through the loopback UI proxy, not the rebuild endpoint.
 Unchanged notes are skipped; missing/changed notes and stale index entries are
-repaired without regenerating the entire index. The RAG service's own periodic
-reconciliation (every 15 minutes) is the primary repair path; the cron job is an
-independent check that also leaves a daily log entry outside the containers.
+repaired without regenerating the entire index. The RAG service already
+reconciles every 15 minutes; this job is an extra daily check with its own log
+outside the containers.
 
 The source script is `deploy/reconcile-index.sh`. The installed copy and log
 are outside the deployment checkout so normal Git updates do not remove them:

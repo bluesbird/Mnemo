@@ -17,31 +17,26 @@ Mnemo is deployed on a self-hosted VPS with a same-origin web gateway. A separat
 handles HTTPS termination, while Nginx serves the UI and proxies API requests
 to the Knowledge and RAG services over the private network.
 
-The Knowledge Service is the source of truth for notes and summaries in PostgreSQL.
-The RAG Service handles retrieval and answer generation: it builds a derived ChromaDB
-index from note title/content chunks, retrieves relevant context, and returns
-answers with source-note references.
+The Knowledge service is the source of truth for notes and summaries in PostgreSQL.
+The RAG service builds a ChromaDB index from note chunks, retrieves relevant
+context and answers with references to the source notes.
 
-Data flows both synchronously and asynchronously. User actions (CRUD, summarization,
-chat, and manual reconciliation or rebuild) use HTTP through the UI proxy. 
-The Knowledge Service also publishes note-change and index-rebuild events to 
-RabbitMQ, allowing the RAG Service to keep the index synchronized incrementally 
-or rebuild it when requested.
+User actions (CRUD, summarization, chat, and manual reconcile or rebuild) go over
+HTTP through the UI proxy. The Knowledge service also publishes note-change and
+rebuild events to RabbitMQ, which the RAG service uses to keep its index in sync.
 
-In this deployment, Ollama generates embeddings, while Groq handles text generation 
-for summaries and RAG answers.
+In the deployment, Ollama generates embeddings and Groq generates summaries and
+chat answers.
 
 ### Failure handling
 
-Each failure mode in the event flow is covered by a dedicated mechanism:
-
-| Failure | Mechanism |
+| Failure | How it is handled |
 | --- | --- |
-| Crash between the database write and the event publish | Transactional outbox: note and event are committed in one transaction |
-| Broker unavailable | Outbox retries with exponential backoff; rows are deleted only after a publisher confirm |
-| Duplicate or out-of-order delivery | Idempotent consumer: events trigger a read of the note's current state; unchanged content is skipped by hash |
-| Malformed or repeatedly failing event | Bounded retries with backoff, then dead-lettering to a separate queue |
-| Index drift despite all of the above, e.g. dead-lettered events | Periodic reconciliation (shortly after startup, then every 15 minutes) compares source hashes with the index and re-indexes or deletes only what differs; repaired drift and dead-letter queue depth are logged as warnings |
+| Crash between the database write and the event publish | Transactional outbox: the note and its event are committed in one transaction |
+| Broker unavailable | The outbox retries with exponential backoff and deletes a row only after a publisher confirm |
+| Duplicate or out-of-order delivery | Events only trigger a fetch of the note's current state; unchanged content is skipped by hash |
+| Malformed or repeatedly failing event | Bounded retries, then the event goes to a dead-letter queue |
+| Index drift, e.g. after dead-lettered events | Reconciliation every 15 minutes re-indexes or deletes only what differs |
 
 ## What this project demonstrates
 
@@ -79,7 +74,7 @@ Each failure mode in the event flow is covered by a dedicated mechanism:
 
 - Public demo APIs are intentionally anonymous and shared.
 - Database reset is the only authenticated operation.
-- Notes + summaries are primary data; the vector index is derived and rebuildable.
+- Notes and summaries are the primary data; the vector index is derived and can be rebuilt.
 - Index reconcile and rebuild are intentionally public so they can be tried in the demo.
 - The demo is optimized for clarity and reliability, not multi-user tenancy.
 
