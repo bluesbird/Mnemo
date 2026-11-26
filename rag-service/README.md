@@ -65,7 +65,8 @@ All variables are `RAG_`-prefixed.
 - `RAG_KNOWLEDGE_BASE_URL`
 - `RAG_OLLAMA_BASE_URL`
 - `RAG_CHAT_PROVIDER=ollama|groq`
-- `RAG_GROQ_API_KEY` (required when `RAG_CHAT_PROVIDER=groq`)
+- `RAG_GROQ_API_KEY` (required when `RAG_CHAT_PROVIDER=groq`), `RAG_GROQ_BASE_URL`
+- `RAG_CHAT_TIMEOUT_SECONDS` (default `60`): per request to Groq and Ollama
 - `RAG_EMBEDDING_MODEL` (default `qwen3-embedding:0.6b`)
 - `RAG_CHAT_MODEL` (default `qwen3:4b`)
 - `RAG_CHAT_NUM_CTX` (default `4096`), `RAG_CHAT_NUM_PREDICT` (default `256`)

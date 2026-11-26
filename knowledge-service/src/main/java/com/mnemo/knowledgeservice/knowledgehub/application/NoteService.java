@@ -9,6 +9,7 @@ import com.mnemo.knowledgeservice.knowledgehub.messaging.NoteEventType;
 import com.mnemo.knowledgeservice.knowledgehub.persistence.NoteRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,15 +24,18 @@ public class NoteService {
     private final NoteRepository noteRepository;
     private final NoteSummaryService noteSummaryService;
     private final NoteEventPublisher noteEventPublisher;
+    private final int maxNoteCount;
 
     public NoteService(
             NoteRepository noteRepository,
             NoteSummaryService noteSummaryService,
-            NoteEventPublisher noteEventPublisher
+            NoteEventPublisher noteEventPublisher,
+            @Value("${app.notes.max-count:100}") int maxNoteCount
     ) {
         this.noteRepository = noteRepository;
         this.noteSummaryService = noteSummaryService;
         this.noteEventPublisher = noteEventPublisher;
+        this.maxNoteCount = maxNoteCount;
     }
 
     public List<Note> getAllNotes() {
@@ -45,9 +49,9 @@ public class NoteService {
         Note note = new Note(title, content);
         note.setSummary(null);
 
-        Note savedNote = noteRepository.saveBelowLimit(note, 100).orElseThrow(() -> {
-            logger.warn("Note creation rejected: the 100-note limit has been reached");
-            return new NoteLimitReachedException();
+        Note savedNote = noteRepository.saveBelowLimit(note, maxNoteCount).orElseThrow(() -> {
+            logger.warn("Note creation rejected: the {}-note limit has been reached", maxNoteCount);
+            return new NoteLimitReachedException(maxNoteCount);
         });
         logger.info("Created note with id {}", savedNote.getId());
         noteEventPublisher.publish(NoteEventType.CREATED, savedNote.getId());

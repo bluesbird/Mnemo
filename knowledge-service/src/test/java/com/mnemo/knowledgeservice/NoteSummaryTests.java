@@ -40,7 +40,7 @@ class NoteSummaryTests {
     private final NoteSummaryService service = new NoteSummaryService(ChatClient.builder(model), true);
     private final NoteRepository notes = mock(NoteRepository.class);
     private final NoteEventPublisher publisher = mock(NoteEventPublisher.class);
-    private final NoteService noteService = new NoteService(notes, service, publisher);
+    private final NoteService noteService = new NoteService(notes, service, publisher, 100);
 
     @BeforeEach
     void configureModelOptions() {
@@ -57,7 +57,20 @@ class NoteSummaryTests {
         var problem = new ApiExceptionHandler().handleNoteLimit(error, request);
         assertEquals(409, problem.getStatus());
         assertTrue(problem.getDetail().contains("100-note limit"));
+        assertEquals(100, problem.getProperties().get("limit"));
         verifyNoInteractions(publisher);
+    }
+
+    @Test
+    void usesTheConfiguredNoteLimit() {
+        var smallService = new NoteService(notes, service, publisher, 5);
+        when(notes.saveBelowLimit(any(Note.class), eq(5))).thenReturn(Optional.empty());
+
+        var error = assertThrows(NoteLimitReachedException.class,
+                () -> smallService.addNote("Title", "Content"));
+
+        assertEquals(5, error.getLimit());
+        assertTrue(error.getMessage().contains("5-note limit"));
     }
 
     @Test

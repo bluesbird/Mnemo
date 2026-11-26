@@ -3,11 +3,7 @@ import logging
 
 import httpx
 
-from app.clients.chat_client import (
-    chat_messages,
-    has_unsupported_numbers,
-    numeric_revision_messages,
-)
+from app.clients.chat_client import grounded_answer
 from app.core.config import Settings
 from app.schemas import ChatHistoryMessage
 
@@ -25,7 +21,7 @@ class OllamaClient:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self._base_url = settings.ollama_base_url.rstrip("/")
-        self._client = httpx.Client(timeout=60.0)
+        self._client = httpx.Client(timeout=settings.chat_timeout_seconds)
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         if not texts:
@@ -50,19 +46,7 @@ class OllamaClient:
         context: str,
         history: list[ChatHistoryMessage] | None = None,
     ) -> str:
-        if context.strip() == "":
-            return "I don't know based on the provided notes."
-
-        messages = chat_messages(question, context, history)
-        answer = self.complete(messages)
-        if not has_unsupported_numbers(answer, context):
-            return answer
-
-        logger.warning("Ollama added unsupported numeric claims; requesting a correction")
-        answer = self.complete(numeric_revision_messages(messages, answer))
-        if has_unsupported_numbers(answer, context):
-            raise RuntimeError("Ollama returned unsupported numeric claims.")
-        return answer
+        return grounded_answer(self, "Ollama", question, context, history)
 
     def complete(
         self, messages: list[dict[str, str]], *, choices: list[str] | None = None,

@@ -2,11 +2,7 @@ import json
 
 import httpx
 
-from app.clients.chat_client import (
-    chat_messages,
-    has_unsupported_numbers,
-    numeric_revision_messages,
-)
+from app.clients.chat_client import grounded_answer
 from app.core.config import Settings
 from app.schemas import ChatHistoryMessage
 
@@ -15,9 +11,9 @@ class GroqClient:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self._client = httpx.Client(
-            base_url="https://api.groq.com/openai/v1/",
+            base_url=settings.groq_base_url,
             headers={"Authorization": f"Bearer {settings.groq_api_key.get_secret_value()}"},
-            timeout=60.0,
+            timeout=settings.chat_timeout_seconds,
         )
 
     def chat_answer(
@@ -26,18 +22,7 @@ class GroqClient:
         context: str,
         history: list[ChatHistoryMessage] | None = None,
     ) -> str:
-        if not context.strip():
-            return "I don't know based on the provided notes."
-
-        messages = chat_messages(question, context, history)
-        answer = self.complete(messages)
-        if not has_unsupported_numbers(answer, context):
-            return answer
-
-        answer = self.complete(numeric_revision_messages(messages, answer))
-        if has_unsupported_numbers(answer, context):
-            raise RuntimeError("Groq returned unsupported numeric claims.")
-        return answer
+        return grounded_answer(self, "Groq", question, context, history)
 
     def complete(
         self, messages: list[dict[str, str]], *, choices: list[str] | None = None,

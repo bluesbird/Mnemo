@@ -23,6 +23,7 @@ public class ApiExceptionHandler {
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
         problemDetail.setTitle("Note limit reached");
         problemDetail.setInstance(URI.create(request.getRequestURI()));
+        problemDetail.setProperty("limit", exception.getLimit());
         return problemDetail;
     }
 

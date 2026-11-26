@@ -1,7 +1,10 @@
+import logging
 import re
 from typing import Protocol
 
 from app.schemas import ChatHistoryMessage
+
+logger = logging.getLogger(__name__)
 
 _CLARIFICATION_QUESTION = re.compile(
     r"\b(?:what do you mean|what did you mean|can you clarify|explain that)\b",
@@ -21,6 +24,35 @@ class ChatClient(Protocol):
     def complete(
         self, messages: list[dict[str, str]], *, choices: list[str] | None = None,
     ) -> str: ...
+
+
+NO_ANSWER = "I don't know based on the provided notes."
+
+
+def grounded_answer(
+    client: ChatClient,
+    provider: str,
+    question: str,
+    context: str,
+    history: list[ChatHistoryMessage] | None = None,
+) -> str:
+    """Answers from the notes in context; asks once for a correction if the answer adds numbers.
+
+    Shared by every provider: each one only implements ``complete``.
+    """
+    if not context.strip():
+        return NO_ANSWER
+
+    messages = chat_messages(question, context, history)
+    answer = client.complete(messages)
+    if not has_unsupported_numbers(answer, context):
+        return answer
+
+    logger.warning("%s added unsupported numeric claims; requesting a correction", provider)
+    answer = client.complete(numeric_revision_messages(messages, answer))
+    if has_unsupported_numbers(answer, context):
+        raise RuntimeError(f"{provider} returned unsupported numeric claims.")
+    return answer
 
 
 def has_unsupported_numbers(answer: str, context: str) -> bool:

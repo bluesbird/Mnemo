@@ -1,4 +1,4 @@
-import type { Note } from "../types/note";
+import { NOTE_LIMIT, type Note } from "../types/note";
 import { SearchBar } from "./SearchBar";
 
 type NoteListProps = {
@@ -75,16 +75,16 @@ export function NoteList({
         type="button"
         onClick={onCreate}
         aria-label="Create note"
-        disabled={totalCount >= 100}
-        title={totalCount >= 100
-          ? "Delete a note before adding another (100-note limit)."
+        disabled={totalCount >= NOTE_LIMIT}
+        title={totalCount >= NOTE_LIMIT
+          ? `Delete a note before adding another (${NOTE_LIMIT}-note limit).`
           : "Create a new note"}
       >
         <span aria-hidden="true">+</span>
       </button>
       <div className="sidebar-footer">
-        {totalCount >= 100
-          ? "100-note limit reached. Delete a note to add another."
+        {totalCount >= NOTE_LIMIT
+          ? `${NOTE_LIMIT}-note limit reached. Delete a note to add another.`
           : `${totalCount} ${totalCount === 1 ? "note" : "notes"} in your library`}
       </div>
     </aside>

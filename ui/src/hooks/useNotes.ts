@@ -7,7 +7,7 @@ import {
   summarizeNote as summarizeNoteRequest,
   updateNote,
 } from "../api/notes";
-import type { Note, NoteDraft } from "../types/note";
+import { NOTE_LIMIT, type Note, type NoteDraft } from "../types/note";
 
 const EMPTY_DRAFT: NoteDraft = { title: "", content: "" };
 const NO_PASSAGES: string[] = [];
@@ -111,8 +111,8 @@ export function useNotes({ enabled = true }: { enabled?: boolean } = {}) {
   }
 
   function startNewNoteGuarded() {
-    if (notes.length >= 100) {
-      setError("The 100-note limit has been reached. Delete a note before adding another.");
+    if (notes.length >= NOTE_LIMIT) {
+      setError(`The ${NOTE_LIMIT}-note limit has been reached. Delete a note before adding another.`);
       return;
     }
     if (!confirmDiscardChanges()) return;

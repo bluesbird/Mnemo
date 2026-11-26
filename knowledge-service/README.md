@@ -28,6 +28,7 @@ OpenAPI UI: `/swagger-ui.html`
 - `SPRING_RABBITMQ_HOST` (+ optional port/credentials)
 - `MNEMO_RESET_API_KEY` (enables authenticated reset endpoint)
 - `APP_SUMMARY_ENABLED` (`true` by default)
+- `APP_NOTES_MAX_COUNT` (`100` by default; the UI's `NOTE_LIMIT` must match)
 - `APP_CORS_ALLOWED_ORIGINS`
 - `SPRING_PROFILES_ACTIVE=groq` + `GROQ_API_KEY` for deployed summarization
 

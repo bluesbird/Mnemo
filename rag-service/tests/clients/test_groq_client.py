@@ -178,3 +178,16 @@ def test_embeddings_remain_on_ollama_with_groq_selected():
     assert requests[0].url.path == "/api/embed"
     assert json.loads(requests[0].content)["model"] == "qwen3-embedding:0.6b"
     assert "Authorization" not in requests[0].headers
+
+
+def test_provider_url_and_timeouts_come_from_settings():
+    configured = Settings(
+        groq_api_key="key", groq_base_url="https://proxy.example/v1/", chat_timeout_seconds=12
+    )
+
+    groq = GroqClient(configured)
+    ollama = OllamaClient(configured)
+
+    assert str(groq._client.base_url) == "https://proxy.example/v1/"
+    assert groq._client.timeout.read == 12
+    assert ollama._client.timeout.read == 12

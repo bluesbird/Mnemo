@@ -25,13 +25,16 @@ class Settings(BaseSettings):
     chat_provider: Literal["ollama", "groq"] = "ollama"
     groq_api_key: SecretStr = SecretStr("")
     groq_model: str = "qwen/qwen3.8-27b"
+    groq_base_url: str = "https://api.groq.com/openai/v1/"
+    # Per request to the model providers (Groq chat; Ollama chat and embeddings).
+    chat_timeout_seconds: float = 60.0
     chat_num_ctx: int = 4096
     chat_num_predict: int = 256
     chat_temperature: float = 0.1
     chat_think: bool = False
     # Upper bound on model calls for one chat-summary request; long chats are summarized
-    # from their most recent part. With the 60 s provider timeout this stays under the
-    # gateway's 300 s proxy timeout.
+    # from their most recent part. With the default chat_timeout_seconds (60 s) this
+    # stays under the gateway's 300 s proxy timeout.
     chat_summary_max_calls: int = Field(default=4, ge=1)
     query_instruction_prefix: str = (
         "Instruct: Given a question, retrieve notes that answer it\nQuery:"

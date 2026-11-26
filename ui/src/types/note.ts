@@ -8,3 +8,6 @@ export type Note = {
 };
 
 export type NoteDraft = Pick<Note, "title" | "content">;
+
+/** Size of the shared collection; must match the Knowledge service's app.notes.max-count. */
+export const NOTE_LIMIT = 100;

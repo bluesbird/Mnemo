@@ -2,7 +2,7 @@ import logging
 import re
 
 from app.clients.ollama_client import OllamaClient
-from app.clients.chat_client import ChatClient
+from app.clients.chat_client import NO_ANSWER, ChatClient
 from app.core.config import Settings
 from app.rag.retrieval import Candidate, fuse, keyword_score, keywords, normalize_query
 from app.schemas import ChatHistoryMessage, ChatQueryResponse, ChatSourceReference
@@ -11,7 +11,6 @@ from app.services.chat_summary import is_chat_summary_request, summarize_chat
 
 logger = logging.getLogger(__name__)
 
-NO_ANSWER = "I don't know based on the provided notes."
 _FOLLOW_UP_REFERENCE = re.compile(
     r"\b(?:it|this|that|these|those|they|them|there|"
     r"what do you mean|what did you mean|can you clarify|explain that|"
