@@ -1,6 +1,7 @@
 package com.mnemo.knowledgeservice.knowledgehub.application;
 
 import com.mnemo.knowledgeservice.knowledgehub.domain.Note;
+import com.mnemo.knowledgeservice.knowledgehub.domain.NoteChangedDuringSummaryException;
 import com.mnemo.knowledgeservice.knowledgehub.domain.NoteLimitReachedException;
 import com.mnemo.knowledgeservice.knowledgehub.domain.NoteNotFoundException;
 import com.mnemo.knowledgeservice.knowledgehub.messaging.NoteEventPublisher;
@@ -84,19 +85,25 @@ public class NoteService {
     }
 
     public Note summarizeNote(Long id) {
-        Note note = findNote(id);
+        // No transaction or connection is held during the model call.
+        Note snapshot = findNote(id);
+        String sourceHash = snapshot.getSourceHash();
 
         String summary = noteSummaryService.summarizeNote(
-                note.getTitle(),
-                note.getContent()
+                snapshot.getTitle(),
+                snapshot.getContent()
         );
 
-        note.setSummary(summary);
-        note.setUpdatedAt(LocalDateTime.now());
-
-        Note updatedNote = noteRepository.save(note);
+        // Write only the summary, and only if the content is still the summarized version.
+        if (noteRepository.updateSummaryIfSourceUnchanged(id, sourceHash, summary, LocalDateTime.now()) == 0) {
+            if (!noteRepository.existsById(id)) {
+                throw new NoteNotFoundException(id);
+            }
+            logger.warn("Summary for note {} discarded: content changed during summarization", id);
+            throw new NoteChangedDuringSummaryException(id);
+        }
         logger.info("Summarized note with id {}", id);
-        return updatedNote;
+        return findNote(id);
     }
 
     @Transactional

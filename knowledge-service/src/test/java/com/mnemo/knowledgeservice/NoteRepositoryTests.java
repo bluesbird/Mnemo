@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 @SpringBootTest(properties = "app.events.outbox.enabled=false")
 class NoteRepositoryTests {
@@ -120,6 +121,35 @@ class NoteRepositoryTests {
 
         Note updated = noteRepository.findById(note.getId()).orElseThrow();
         assertEquals(computeExpectedSourceHash("Updated title", "Updated content"), updated.getSourceHash());
+    }
+
+    @Test
+    @Transactional
+    void summaryIsWrittenOnlyWhileTheSummarizedContentIsCurrent() {
+        Note note = noteRepository.save(new Note("Title", "Original content"));
+        String summarizedHash = note.getSourceHash();
+        // A concurrent edit lands while the model call is in flight.
+        note.updateCoreContent("Title", "Edited meanwhile");
+        noteRepository.save(note);
+        entityManager.flush();
+        entityManager.clear();
+
+        int stale = noteRepository.updateSummaryIfSourceUnchanged(
+                note.getId(), summarizedHash, "This note is stale.", LocalDateTime.now());
+
+        assertEquals(0, stale);
+        Note afterStale = noteRepository.findById(note.getId()).orElseThrow();
+        assertNull(afterStale.getSummary());
+        assertEquals("Edited meanwhile", afterStale.getContent());
+
+        int current = noteRepository.updateSummaryIfSourceUnchanged(
+                note.getId(), afterStale.getSourceHash(), "This note is current.", LocalDateTime.now());
+
+        assertEquals(1, current);
+        Note afterCurrent = noteRepository.findById(note.getId()).orElseThrow();
+        assertEquals("This note is current.", afterCurrent.getSummary());
+        assertEquals("Edited meanwhile", afterCurrent.getContent());
+        assertEquals(afterStale.getSourceHash(), afterCurrent.getSourceHash());
     }
 
     private String computeExpectedSourceHash(String title, String content) {

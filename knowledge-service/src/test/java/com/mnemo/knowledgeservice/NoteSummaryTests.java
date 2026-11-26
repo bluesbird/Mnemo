@@ -5,6 +5,8 @@ import com.mnemo.knowledgeservice.knowledgehub.application.NoteSummaryException;
 import com.mnemo.knowledgeservice.knowledgehub.application.NoteService;
 import com.mnemo.knowledgeservice.knowledgehub.application.NoteSummaryService;
 import com.mnemo.knowledgeservice.knowledgehub.domain.Note;
+import com.mnemo.knowledgeservice.knowledgehub.domain.NoteChangedDuringSummaryException;
+import com.mnemo.knowledgeservice.knowledgehub.domain.NoteNotFoundException;
 import com.mnemo.knowledgeservice.knowledgehub.domain.NoteLimitReachedException;
 import com.mnemo.knowledgeservice.knowledgehub.messaging.NoteEventPublisher;
 import com.mnemo.knowledgeservice.knowledgehub.messaging.NoteEventType;
@@ -24,6 +26,7 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.chat.prompt.ChatOptions;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -62,7 +65,7 @@ class NoteSummaryTests {
         when(model.call(any(Prompt.class))).thenReturn(response("A short summary.", "stop"));
         var note = existingNote();
         String sourceHash = note.getSourceHash();
-        when(notes.save(note)).thenReturn(note);
+        acceptSummaryWrite(note);
 
         var result = noteService.summarizeNote(1L);
 
@@ -71,8 +74,50 @@ class NoteSummaryTests {
         assertEquals("Content", result.getContent());
         assertEquals(sourceHash, result.getSourceHash());
         verify(model, times(1)).call(any(Prompt.class));
-        verify(notes).save(note);
+        verify(notes).updateSummaryIfSourceUnchanged(
+                eq(1L), eq(sourceHash), eq("This note A short summary."), any(LocalDateTime.class));
+        // Only the summary is written; the whole entity is never saved back.
+        verify(notes, never()).save(any(Note.class));
         verifyNoInteractions(publisher);
+    }
+
+    @Test
+    void discardsSummaryWhenContentChangedDuringTheModelCall() {
+        when(model.call(any(Prompt.class))).thenReturn(response("A short summary.", "stop"));
+        var note = existingNote();
+        when(notes.updateSummaryIfSourceUnchanged(eq(1L), eq(note.getSourceHash()), any(), any()))
+                .thenReturn(0);
+        when(notes.existsById(1L)).thenReturn(true);
+
+        assertThrows(NoteChangedDuringSummaryException.class, () -> noteService.summarizeNote(1L));
+
+        assertEquals("Existing summary", note.getSummary());
+        verify(notes, never()).save(any(Note.class));
+        verifyNoInteractions(publisher);
+    }
+
+    @Test
+    void reportsNotFoundWhenNoteWasDeletedDuringTheModelCall() {
+        when(model.call(any(Prompt.class))).thenReturn(response("A short summary.", "stop"));
+        var note = existingNote();
+        when(notes.updateSummaryIfSourceUnchanged(eq(1L), eq(note.getSourceHash()), any(), any()))
+                .thenReturn(0);
+        when(notes.existsById(1L)).thenReturn(false);
+
+        assertThrows(NoteNotFoundException.class, () -> noteService.summarizeNote(1L));
+    }
+
+    @Test
+    void returnsProblemDetailWithConflictStatusWhenNoteChanged() {
+        var request = mock(HttpServletRequest.class);
+        when(request.getRequestURI()).thenReturn("/api/v1/notes/1/summarize");
+
+        var problem = new ApiExceptionHandler().handleNoteChangedDuringSummary(
+                new NoteChangedDuringSummaryException(1L), request);
+
+        assertEquals(409, problem.getStatus());
+        assertEquals("Note changed", problem.getTitle());
+        assertTrue(problem.getDetail().contains("changed while it was being summarized"));
     }
 
     @Test
@@ -145,6 +190,7 @@ class NoteSummaryTests {
         assertEquals("Existing summary", note.getSummary());
         assertEquals(updatedAt, note.getUpdatedAt());
         verify(notes, never()).save(any(Note.class));
+        verify(notes, never()).updateSummaryIfSourceUnchanged(any(), any(), any(), any());
         verifyNoInteractions(publisher);
     }
 
@@ -161,6 +207,14 @@ class NoteSummaryTests {
         assertEquals("Note summarization failed", problem.getTitle());
         assertEquals("Note summarization reached its token limit before finishing.", problem.getDetail());
         assertEquals("/api/v1/notes/1/summarize", problem.getInstance().toString());
+    }
+
+    private void acceptSummaryWrite(Note note) {
+        when(notes.updateSummaryIfSourceUnchanged(eq(1L), eq(note.getSourceHash()), any(), any()))
+                .thenAnswer(invocation -> {
+                    note.setSummary(invocation.getArgument(2));
+                    return 1;
+                });
     }
 
     private Note existingNote() {

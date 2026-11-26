@@ -154,6 +154,31 @@ it("requests a summary only on demand and clears it after saving edits", async (
   expect(screen.queryByRole("region", { name: "AI summary" })).toBeNull();
 });
 
+it("shows the content a summary describes when another user changed the note", async () => {
+  const note = {
+    id: 1, title: "Shared note", content: "Content loaded earlier", summary: null,
+    createdAt: "2026-10-20T00:00:00", updatedAt: "2026-10-20T00:00:00",
+  };
+  vi.mocked(notesApi.listNotes).mockResolvedValue([note]);
+  vi.mocked(notesApi.summarizeNote).mockResolvedValue({
+    ...note,
+    content: "Content another user saved",
+    summary: "This note describes the newer content.",
+    updatedAt: "2026-10-21T00:00:00",
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByText(note.title));
+
+  fireEvent.click(screen.getByRole("button", { name: "Summarize note" }));
+
+  await screen.findByText("This note describes the newer content.");
+  expect((screen.getByLabelText("Note content") as HTMLTextAreaElement).value)
+    .toBe("Content another user saved");
+  // Not reported as an unsaved edit, so the stale text cannot be saved back.
+  expect((screen.getByRole("button", { name: "Summarize note" }) as HTMLButtonElement).disabled)
+    .toBe(false);
+});
+
 it("shows the shared-data warning and links to the about page", async () => {
   render(<App />);
 

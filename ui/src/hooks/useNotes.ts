@@ -186,12 +186,21 @@ export function useNotes({ enabled = true }: { enabled?: boolean } = {}) {
     if (!selectedNote || saving || summarizing || hasUnsavedChanges) return;
     setSummarizing(true);
     setError("");
+    const requested = selectedNote;
     try {
-      const summarized = await summarizeNoteRequest(selectedNote.id);
+      const summarized = await summarizeNoteRequest(requested.id);
       setNotes((current) =>
         sortNotesNewestFirst(
           current.map((note) => (note.id === summarized.id ? summarized : note)),
         ),
+      );
+      // The summary describes the server's current content, which another user may have
+      // changed. Show that content, unless the user started editing while summarizing;
+      // otherwise the stale text would look like an unsaved edit and could be saved back.
+      setDraft((current) =>
+        current.title === requested.title && current.content === requested.content
+          ? { title: summarized.title, content: summarized.content }
+          : current,
       );
     } catch (cause) {
       setError(errorMessage(cause, "Could not summarize note."));

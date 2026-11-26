@@ -1,6 +1,7 @@
 package com.mnemo.knowledgeservice.common.web;
 
 import com.mnemo.knowledgeservice.knowledgehub.application.NoteSummaryException;
+import com.mnemo.knowledgeservice.knowledgehub.domain.NoteChangedDuringSummaryException;
 import com.mnemo.knowledgeservice.knowledgehub.domain.NoteNotFoundException;
 import com.mnemo.knowledgeservice.knowledgehub.domain.NoteLimitReachedException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,6 +22,18 @@ public class ApiExceptionHandler {
     public ProblemDetail handleNoteLimit(NoteLimitReachedException exception, HttpServletRequest request) {
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
         problemDetail.setTitle("Note limit reached");
+        problemDetail.setInstance(URI.create(request.getRequestURI()));
+        return problemDetail;
+    }
+
+    @ExceptionHandler(NoteChangedDuringSummaryException.class)
+    public ProblemDetail handleNoteChangedDuringSummary(
+            NoteChangedDuringSummaryException exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problemDetail.setTitle("Note changed");
+        problemDetail.setType(URI.create("https://api.mnemo/errors/note-changed"));
         problemDetail.setInstance(URI.create(request.getRequestURI()));
         return problemDetail;
     }
