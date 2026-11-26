@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -61,13 +60,11 @@ public class NoteService {
     }
 
     public List<NoteIndexMetadata> getAllIndexMetadata() {
-        List<Note> notes = noteRepository.findAllByOrderByIdAsc();
-        backfillMissingIndexMetadata(notes);
-
-        logger.info("Retrieved index metadata for {} notes", notes.size());
-        return notes.stream()
+        List<NoteIndexMetadata> metadata = noteRepository.findAllSourceHashes().stream()
                 .map(note -> new NoteIndexMetadata(note.getId(), note.getSourceHash()))
                 .toList();
+        logger.info("Retrieved index metadata for {} notes", metadata.size());
+        return metadata;
     }
 
     @Transactional
@@ -120,18 +117,5 @@ public class NoteService {
                     return new NoteNotFoundException(id);
                 }
         );
-    }
-
-    private void backfillMissingIndexMetadata(List<Note> notes) {
-        List<Note> notesToBackfill = new ArrayList<>();
-        for (Note note : notes) {
-            if (note.initializeIndexMetadataIfMissing()) {
-                notesToBackfill.add(note);
-            }
-        }
-        if (!notesToBackfill.isEmpty()) {
-            noteRepository.saveAll(notesToBackfill);
-            logger.info("Backfilled index metadata for {} notes", notesToBackfill.size());
-        }
     }
 }

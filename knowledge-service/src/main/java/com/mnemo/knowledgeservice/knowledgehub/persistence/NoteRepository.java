@@ -11,8 +11,10 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 public interface NoteRepository extends JpaRepository<Note, Long> {
-    java.util.List<Note> findAllByOrderByIdAsc();
     java.util.List<Note> findAllByOrderByUpdatedAtDescIdDesc();
+
+    @Query("select n.id as id, n.sourceHash as sourceHash from Note n order by n.id")
+    java.util.List<NoteSourceHashView> findAllSourceHashes();
 
     @Modifying
     @Query(value = "LOCK TABLE note IN EXCLUSIVE MODE", nativeQuery = true)

@@ -53,14 +53,6 @@ public class Note {
         this.sourceHash = computeSourceHash(title, content);
     }
 
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    public void setContent(String content) {
-        this.content = content;
-    }
-
     public void setSummary(String summary) {
         this.summary = summary;
     }
@@ -73,14 +65,6 @@ public class Note {
         this.title = title;
         this.content = content;
         this.sourceHash = computeSourceHash(title, content);
-    }
-
-    public boolean initializeIndexMetadataIfMissing() {
-        if (this.sourceHash != null && !this.sourceHash.isBlank()) {
-            return false;
-        }
-        this.sourceHash = computeSourceHash(this.title, this.content);
-        return true;
     }
 
     private static String computeSourceHash(String title, String content) {

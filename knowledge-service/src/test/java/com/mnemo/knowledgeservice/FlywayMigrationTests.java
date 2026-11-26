@@ -1,5 +1,6 @@
 package com.mnemo.knowledgeservice;
 
+import com.mnemo.knowledgeservice.knowledgehub.domain.Note;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,9 +35,11 @@ class FlywayMigrationTests {
         try {
             Flyway flyway = flywayFor(schema, false);
 
-            assertEquals(3, flyway.migrate().migrationsExecuted);
+            assertEquals(4, flyway.migrate().migrationsExecuted);
             assertEquals(0, flyway.migrate().migrationsExecuted);
             assertEquals("SQL", historyType(schema));
+            assertEquals(1, validatedConstraints(schema, "ck_note_title"));
+            assertEquals(1, validatedConstraints(schema, "ck_note_content"));
             assertHibernateValidates(schema);
         } finally {
             dropSchema(schema);
@@ -54,7 +57,7 @@ class FlywayMigrationTests {
             }
 
             Flyway flyway = flywayFor(schema, true);
-            assertEquals(2, flyway.migrate().migrationsExecuted);
+            assertEquals(3, flyway.migrate().migrationsExecuted);
             assertEquals("BASELINE", historyType(schema));
             assertEquals(1, scalar("SELECT count(*) FROM " + schema + ".note "
                     + "WHERE title = 'Legacy note' AND content = 'Keep this content' "
@@ -81,6 +84,64 @@ class FlywayMigrationTests {
         } finally {
             dropSchema(schema);
         }
+    }
+
+    @Test
+    void sourceHashBackfillMatchesTheApplicationAndLimitsApplyToNewRows() throws Exception {
+        String schema = createSchema();
+        try {
+            flywayTo(schema, "3").migrate();
+            // Non-ASCII title and a newline in the content exercise the UTF-8 encoding.
+            String title = "Héllo 🐦";
+            String content = "Line one\nLine two";
+            String insert = "INSERT INTO " + schema + ".note (title, content, source_hash) VALUES ";
+            execute(insert + "('" + title + "', E'Line one\\nLine two', '')");
+            // Written before the limits existed: must not make the migration fail.
+            execute(insert + "('" + "t".repeat(71) + "', 'Legacy content', 'legacy-hash')");
+
+            assertEquals(1, flywayFor(schema, false).migrate().migrationsExecuted);
+
+            String expectedHash = new Note(title, content).getSourceHash();
+            assertEquals(1, scalar("SELECT count(*) FROM " + schema + ".note WHERE source_hash = '"
+                    + expectedHash + "'"));
+            assertEquals(1, scalar("SELECT count(*) FROM " + schema
+                    + ".note WHERE source_hash = 'legacy-hash'"));
+            // The over-long legacy title keeps the title check NOT VALID; content is fully validated.
+            assertEquals(0, validatedConstraints(schema, "ck_note_title"));
+            assertEquals(1, validatedConstraints(schema, "ck_note_content"));
+
+            assertThrows(SQLException.class, () -> execute(insert + "('" + "t".repeat(71) + "', 'c', 'h')"));
+            assertThrows(SQLException.class, () -> execute(insert + "('', 'c', 'h')"));
+            assertThrows(SQLException.class, () -> execute(insert + "(NULL, 'c', 'h')"));
+            assertThrows(SQLException.class, () -> execute(insert + "('t', NULL, 'h')"));
+            assertThrows(SQLException.class, () -> execute(insert + "('t', '" + "c".repeat(5001) + "', 'h')"));
+            execute(insert + "('" + "t".repeat(70) + "', '" + "c".repeat(5000) + "', 'h')");
+            assertHibernateValidates(schema);
+        } finally {
+            dropSchema(schema);
+        }
+    }
+
+    private Flyway flywayTo(String schema, String targetVersion) {
+        return Flyway.configure()
+                .dataSource(schemaDataSource())
+                .locations("classpath:db/migration")
+                .schemas(schema)
+                .defaultSchema(schema)
+                .target(targetVersion)
+                .load();
+    }
+
+    private void execute(String sql) throws SQLException {
+        try (Connection connection = schemaDataSource().getConnection();
+             var statement = connection.createStatement()) {
+            statement.execute(sql);
+        }
+    }
+
+    private int validatedConstraints(String schema, String name) throws SQLException {
+        return scalar("SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace "
+                + "WHERE n.nspname = '" + schema + "' AND c.conname = '" + name + "' AND c.convalidated");
     }
 
     private void executePreflight(Connection connection) throws Exception {
