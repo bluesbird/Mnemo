@@ -1,6 +1,8 @@
 services:
   db:
     image: postgres:18
+    # tini reaps orphaned health-check processes, which Postgres as PID 1 treats as crashes.
+    init: true
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in deploy/.env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}

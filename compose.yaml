@@ -1,6 +1,8 @@
 services:
   db:
     image: postgres:18
+    # tini reaps orphaned health-check processes, which Postgres as PID 1 treats as crashes.
+    init: true
     environment:
       POSTGRES_USER: bluesbird
       POSTGRES_PASSWORD: password
