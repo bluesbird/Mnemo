@@ -115,15 +115,28 @@ def test_model_selected_summary_uses_history_without_retrieval(query, ollama, st
     assert ollama.chat_calls == 0
 
 
-def test_chat_summary_without_history_returns_clear_message(query, ollama):
-    ollama.completion_results = iter(["conversation"])
+def test_first_question_skips_the_routing_call(query, ollama, indexing, knowledge):
+    knowledge.put(1, "Quokka", "Quokkas live on Rottnest Island.")
+    indexing.sync_note(1)
+    ollama.completion_results = iter([])  # any routing call would fail with StopIteration
+
+    response = query.answer_query("Where do quokkas live?", top_k=4)
+
+    assert ollama.completions == []
+    assert ollama.chat_calls == 1
+    assert response.sources
+
+
+def test_chat_recap_without_history_is_answered_from_notes(query, ollama):
+    ollama.completion_results = iter([])
+
     response = query.answer_query("Give me a summary of our conversation", top_k=4)
 
-    assert response.answer == "There isn't any earlier chat to summarize yet."
+    # Nothing to recap and nothing indexed: the normal no-answer reply, without any model call.
+    assert response.answer == "I don't know based on the provided notes."
     assert response.sources == []
-    assert ollama.embed_calls == 0
-    assert len(ollama.completions) == 1
-    assert not ollama.last_query
+    assert ollama.completions == []
+    assert ollama.last_query
 
 
 @pytest.mark.parametrize(
@@ -138,10 +151,13 @@ def test_chat_summary_without_history_returns_clear_message(query, ollama):
 def test_non_chat_summary_requests_use_retrieval(
     query, ollama, indexing, knowledge, question
 ):
+    from app.schemas import ChatHistoryMessage
+
     knowledge.put(1, "Bird", "A bird sings.")
     indexing.sync_note(1)
 
-    query.answer_query(question, top_k=4)
+    # With history, the router runs and must choose notes.
+    query.answer_query(question, top_k=4, history=[ChatHistoryMessage(role="user", content="Hi")])
 
     assert len(ollama.completions) == 1
     assert ollama.last_query
@@ -150,10 +166,15 @@ def test_non_chat_summary_requests_use_retrieval(
 
 def test_invalid_intent_does_not_silently_fall_back_to_notes(query, ollama, store, monkeypatch):
     monkeypatch.setattr(store, "collection", lambda: pytest.fail("Invalid intent must fail explicitly"))
+    from app.schemas import ChatHistoryMessage
+
     ollama.completion_results = iter(["maybe"])
 
     with pytest.raises(httpx.DecodingError, match="invalid request intent"):
-        query.answer_query("Recap our conversation", top_k=4)
+        query.answer_query(
+            "Recap our conversation", top_k=4,
+            history=[ChatHistoryMessage(role="user", content="Hi")],
+        )
 
 
 def test_note_answer_only_receives_ten_recent_messages(

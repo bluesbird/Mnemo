@@ -84,7 +84,9 @@ class QueryService:
         history: list[ChatHistoryMessage] | None = None,
     ) -> ChatQueryResponse:
         history = history or []
-        if is_chat_summary_request(self._chat_client, question):
+        # Without history there is no conversation to summarize, so skip the routing call:
+        # a first question costs one model call instead of two.
+        if history and is_chat_summary_request(self._chat_client, question):
             return ChatQueryResponse(
                 answer=summarize_chat(self._chat_client, self._settings, question, history),
                 sources=[],

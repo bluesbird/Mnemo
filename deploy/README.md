@@ -54,7 +54,11 @@ committed configuration or logs.
 Groq receives the title/content of notes being summarized, and questions plus
 retrieved note excerpts for RAG answers. Only use synthetic/non-sensitive data
 in this public deployment. Requests are subject to your organization's shared
-Groq quota: each summarization uses one request, each grounded RAG answer one.
+Groq quota. Each note summarization uses one request. A chat question uses one
+request when it is the first in a chat. Follow-up questions use two: one to decide
+whether the user wants a recap of the chat, and one for the answer. A chat recap
+uses the routing request plus at most four summary requests. An answer that
+contains numbers not found in the retrieved notes gets one extra correction request.
 Failures are reported explicitly, with no automatic fallback to local inference
 or application-level retries. Check the account's Limits page for current quotas.
 
