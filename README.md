@@ -70,13 +70,25 @@ chat answers.
   <img src="docs/assets/mnemo-chat-view.png" width="100%" alt="Mnemo chat showing grounded answers with linked source notes">
 </p>
 
-## Production scope
+## Design decisions and trade-offs
 
-- Public demo APIs are intentionally anonymous and shared.
-- Database reset is the only authenticated operation.
-- Notes and summaries are the primary data; the vector index is derived and can be rebuilt.
-- Index reconcile and rebuild are intentionally public so they can be tried in the demo.
-- The demo is optimized for clarity and reliability, not multi-user tenancy.
+- **Three services for a small app.** A single service would be enough for a
+  100-note demo. The split is deliberate: it is where I practise reliable
+  asynchronous integration across a Java/Python boundary.
+- **Events trigger, they don't carry data.** The RAG service always fetches the
+  note's current state, so duplicates and out-of-order events are harmless.
+- **The index is disposable.** Notes and summaries live in PostgreSQL; the vector
+  index can always be rebuilt from them.
+
+Known limits:
+
+- The demo is anonymous and shared. Database reset is the only authenticated
+  operation, and there is no multi-user model.
+- Concurrent edits to the same note are last-write-wins.
+- Reconcile and rebuild are public so they can be tried in the demo; a rebuild
+  empties the index until it finishes.
+- Deployment is a single VPS that builds images on the host, with no automatic
+  rollback or backups.
 
 ## Service documentation
 
