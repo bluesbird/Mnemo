@@ -6,6 +6,14 @@ map "${UI_RATE_LIMITS}" $per_ip_limit_key {
     default $binary_remote_addr;
     off "";
 }
+# Reads stay unlimited; every other method on the Knowledge API counts as a write.
+# An empty key is not counted, so UI_RATE_LIMITS=off also disables this limit.
+map $request_method $notes_write_limit_key {
+    GET "";
+    HEAD "";
+    OPTIONS "";
+    default $per_ip_limit_key;
+}
 map "${UI_RATE_LIMITS}" $global_limit_key {
     default $server_name;
     off "";
@@ -13,6 +21,7 @@ map "${UI_RATE_LIMITS}" $global_limit_key {
 
 limit_req_zone $per_ip_limit_key zone=chat_per_ip:10m rate=30r/m;
 limit_req_zone $per_ip_limit_key zone=summarize_per_ip:10m rate=10r/m;
+limit_req_zone $notes_write_limit_key zone=notes_write_per_ip:10m rate=20r/m;
 limit_req_zone $global_limit_key zone=reconcile_global:1m rate=1r/m;
 limit_req_zone $global_limit_key zone=rebuild_global:1m rate=1r/m;
 limit_conn_zone $global_limit_key zone=ollama_work:1m;
@@ -33,6 +42,7 @@ server {
     limit_conn_status 429;
 
     location = /api {
+        limit_req zone=notes_write_per_ip burst=10 nodelay;
         proxy_pass ${UI_KNOWLEDGE_UPSTREAM};
     }
     location ~ ^/api/v1/notes/[0-9]+/summarize$ {
@@ -41,6 +51,8 @@ server {
         proxy_pass ${UI_KNOWLEDGE_UPSTREAM};
     }
     location /api/ {
+        # Create/update/delete, and admin reset attempts; summarize has its own zone above.
+        limit_req zone=notes_write_per_ip burst=10 nodelay;
         proxy_pass ${UI_KNOWLEDGE_UPSTREAM};
     }
     location = /rag-api {

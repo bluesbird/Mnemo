@@ -113,6 +113,25 @@ def check_rate_limits():
     ]
     assert 200 in summarize_statuses and 429 in summarize_statuses, summarize_statuses
 
+    notes = "http://ui-probe/api/v1/notes"
+    note = b'{"title":"t","content":"c"}'
+    read_statuses = [fetch(notes)[0] for _ in range(40)]
+    assert read_statuses.count(200) == 40, read_statuses
+    write_statuses = [
+        fetch(notes, "POST", note, {"Content-Type": "application/json"})[0]
+        for _ in range(20)
+    ]
+    assert 200 in write_statuses and 429 in write_statuses, write_statuses
+    # Updates, deletes and admin reset attempts share the per-IP write budget.
+    for method, url in (
+        ("PUT", notes + "/1"),
+        ("DELETE", notes + "/1"),
+        ("POST", "http://ui-probe/api/v1/admin/reset-database"),
+    ):
+        status = fetch(url, method, note, {"Content-Type": "application/json"})[0]
+        assert status == 429, (method, url, status)
+    assert fetch(notes)[0] == 200, "reads must stay available while writes are limited"
+
     for operation in ("reconcile", "rebuild"):
         status = fetch(
             f"http://ui-probe/rag-api/api/v1/index/{operation}",
@@ -121,7 +140,8 @@ def check_rate_limits():
             {},
         )[0]
         assert status == 429, (operation, status)
-    print("PASS: per-IP rates, global model concurrency/index rates and request-size cap",
+    print("PASS: per-IP rates (chat, summarize, note writes), unlimited reads, "
+          "global model concurrency/index rates and request-size cap",
           flush=True)
 
 

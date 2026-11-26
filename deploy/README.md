@@ -21,8 +21,10 @@ to that server and those ports are reachable.
 The shared collection allows at most 100 notes, including starter notes.
 Creation at the limit returns HTTP 409; editing and deleting remain available.
 
-Deployment Nginx limits each client IP to 30 chat requests/minute (burst 20)
-and 10 summarization requests/minute (burst 5). It allows at most two concurrent
+Deployment Nginx limits each client IP to 30 chat requests/minute (burst 20),
+10 summarization requests/minute (burst 5), and 20 note writes/minute (burst 10).
+Note writes are every non-GET/HEAD/OPTIONS request to the Knowledge API: creates,
+updates, deletes and admin reset attempts. Reading notes is not limited. It allows at most two concurrent
 model-backed HTTP operations across all clients. Reconcile and rebuild are each
 limited globally to one request/minute. Requests larger than 256 KiB are rejected;
 Note titles are limited to 70 characters, note bodies to 5,000 and chat questions
