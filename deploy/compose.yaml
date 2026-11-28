@@ -72,6 +72,8 @@ services:
       RAG_RABBITMQ_USERNAME: ${RABBITMQ_USER:?Set RABBITMQ_USER in deploy/.env}
       RAG_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in deploy/.env}
       RAG_LOG_FORMAT: json
+      # Prometheus metrics for the vps-infra monitoring stack; not published.
+      RAG_METRICS_PORT: 9000
       RAG_EVENTS_QUEUE: ${RAG_EVENTS_QUEUE:-rag.note-events}
       RAG_EVENTS_DEAD_LETTER_QUEUE: ${RAG_EVENTS_DEAD_LETTER_QUEUE:-rag.note-events.dlq}
     extra_hosts:

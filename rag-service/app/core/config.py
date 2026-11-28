@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     retrieval_min_score: float = 0.4  # only for chunks without a keyword match
 
     log_format: str = "text"  # "text" or "json"
+    metrics_port: int | None = None  # serves Prometheus metrics on this port; unset disables them
 
     rabbitmq_enabled: bool = True
     rabbitmq_host: str = "localhost"

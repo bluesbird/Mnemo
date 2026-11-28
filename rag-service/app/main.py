@@ -5,6 +5,8 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from prometheus_client import start_http_server
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.api.deps import get_indexing_service
 from app.api.routes import router
@@ -16,10 +18,15 @@ from app.services.periodic_reconciler import PeriodicReconciler
 configure_logging(get_settings().log_format)
 logger = logging.getLogger(__name__)
 
+# Same histogram buckets as the Knowledge service's http.server.requests SLOs.
+LATENCY_BUCKETS = (0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30)
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
+    # Separate port: nginx proxies /rag-api/ to the app port, so /metrics there would be public.
+    metrics_server = start_http_server(settings.metrics_port)[0] if settings.metrics_port else None
     consumer: NoteEventConsumer | None = None
     reconciler: PeriodicReconciler | None = None
     if settings.rabbitmq_enabled:
@@ -39,6 +46,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         reconciler.stop()
     if consumer is not None:
         consumer.stop()
+    if metrics_server is not None:
+        metrics_server.shutdown()
 
 
 app = FastAPI(
@@ -48,6 +57,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(router)
+if get_settings().metrics_port:
+    Instrumentator(excluded_handlers=["^/api/v1/health$"]).instrument(app, latency_lowr_buckets=LATENCY_BUCKETS)
 
 
 @app.exception_handler(httpx.HTTPError)

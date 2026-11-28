@@ -7,6 +7,12 @@ off host-published ports. The separate `vps-infra` stack runs Caddy on ports
 `deploy_proxy` network. Nginx serves the frontend and proxies API requests to Knowledge service and RAG service.
 The UI is also available on `127.0.0.1:8081` for local diagnostics.
 
+Both services expose Prometheus metrics for the `vps-infra` monitoring stack,
+which scrapes them over this project's default network: Knowledge service at
+`/actuator/prometheus` (Spring Boot Actuator; nginx does not proxy
+`/actuator`), RAG service on port 9000 (`RAG_METRICS_PORT`). Neither is
+published.
+
 Set up `vps-infra` before starting this stack; its deploy script creates the
 shared network. Mnemo neither starts Caddy nor manages its certificates or
 Pixle's files. Updating Mnemo does not redeploy either Caddy or Pixle.
