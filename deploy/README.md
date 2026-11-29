@@ -11,7 +11,9 @@ Both services expose Prometheus metrics for the `vps-infra` monitoring stack,
 which scrapes them over this project's default network: Knowledge service at
 `/actuator/prometheus` (Spring Boot Actuator; nginx does not proxy
 `/actuator`), RAG service on port 9000 (`RAG_METRICS_PORT`). Neither is
-published.
+published. Besides HTTP metrics, the RAG service reports its Groq calls and
+tokens under the same names Spring AI uses in the Knowledge service
+(`gen_ai_client_*`), and the dead-letter queue depth (`rag_dead_letter_messages`).
 
 Set up `vps-infra` before starting this stack; its deploy script creates the
 shared network. Mnemo neither starts Caddy nor manages its certificates or

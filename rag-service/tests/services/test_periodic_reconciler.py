@@ -93,3 +93,11 @@ def test_stopping_during_the_initial_delay_skips_reconciliation():
 def test_rejects_non_positive_intervals(interval):
     with pytest.raises(ValueError):
         reconciler(Mock(), interval=interval)
+
+
+def test_dead_letter_depth_is_exported_as_a_metric():
+    from prometheus_client import REGISTRY
+
+    reconciler(Mock(return_value=result()), dead_letter_depth=lambda: 4).run_once()
+
+    assert REGISTRY.get_sample_value("rag_dead_letter_messages") == 4

@@ -2,6 +2,7 @@ import logging
 import threading
 from collections.abc import Callable
 
+from app.core.metrics import DEAD_LETTER_MESSAGES
 from app.schemas import IndexOperationResponse
 
 logger = logging.getLogger(__name__)
@@ -84,6 +85,7 @@ class PeriodicReconciler:
         except Exception as exc:  # noqa: BLE001
             logger.warning("Could not read dead-letter queue depth (%s)", type(exc).__name__)
             return
+        DEAD_LETTER_MESSAGES.set(depth)
         # Warn when the depth changes, not on every tick, so a known backlog does not flood the log.
         if depth > 0 and depth != self._last_reported_depth:
             logger.warning(

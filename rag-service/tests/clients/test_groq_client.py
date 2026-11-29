@@ -191,3 +191,37 @@ def test_provider_url_and_timeouts_come_from_settings():
     assert str(groq._client.base_url) == "https://proxy.example/v1/"
     assert groq._client.timeout.read == 12
     assert ollama._client.timeout.read == 12
+
+
+def metric(name, **labels):
+    from prometheus_client import REGISTRY
+
+    return REGISTRY.get_sample_value(name, labels) or 0.0
+
+
+def test_groq_calls_and_tokens_are_measured():
+    ok = {"gen_ai_system": "groq", "gen_ai_operation_name": "chat", "error": "none"}
+    calls = metric("gen_ai_client_operation_seconds_count", **ok)
+    tokens_in = metric("gen_ai_client_token_usage_total", gen_ai_system="groq", gen_ai_token_type="input")
+    tokens_out = metric("gen_ai_client_token_usage_total", gen_ai_system="groq", gen_ai_token_type="output")
+
+    client = mock_client(lambda request: httpx.Response(200, json={
+        "choices": [{"finish_reason": "stop", "message": {"content": "Answer."}}],
+        "usage": {"prompt_tokens": 120, "completion_tokens": 30, "total_tokens": 150},
+    }))
+    assert client.complete([{"role": "user", "content": "question"}]) == "Answer."
+
+    assert metric("gen_ai_client_operation_seconds_count", **ok) == calls + 1
+    assert metric("gen_ai_client_token_usage_total", gen_ai_system="groq", gen_ai_token_type="input") == tokens_in + 120
+    assert metric("gen_ai_client_token_usage_total", gen_ai_system="groq", gen_ai_token_type="output") == tokens_out + 30
+
+
+def test_failed_groq_calls_are_measured_by_cause():
+    quota = {"gen_ai_system": "groq", "gen_ai_operation_name": "chat", "error": "http_429"}
+    before = metric("gen_ai_client_operation_seconds_count", **quota)
+
+    client = mock_client(lambda request: httpx.Response(429, json={"error": "rate limited"}))
+    with pytest.raises(httpx.HTTPStatusError):
+        client.complete([{"role": "user", "content": "question"}])
+
+    assert metric("gen_ai_client_operation_seconds_count", **quota) == before + 1

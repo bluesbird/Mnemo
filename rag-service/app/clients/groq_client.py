@@ -1,9 +1,11 @@
 import json
+import time
 
 import httpx
 
 from app.clients.chat_client import grounded_answer
 from app.core.config import Settings
+from app.core.metrics import AI_OPERATION, AI_TOKENS
 from app.schemas import ChatHistoryMessage
 
 
@@ -27,6 +29,20 @@ class GroqClient:
     def complete(
         self, messages: list[dict[str, str]], *, choices: list[str] | None = None,
     ) -> str:
+        start = time.perf_counter()
+        error = "none"
+        try:
+            return self._complete(messages, choices)
+        except httpx.HTTPStatusError as exc:
+            error = f"http_{exc.response.status_code}"  # e.g. http_429 when the quota is used up
+            raise
+        except Exception as exc:
+            error = type(exc).__name__
+            raise
+        finally:
+            AI_OPERATION.labels("groq", "chat", error).observe(time.perf_counter() - start)
+
+    def _complete(self, messages: list[dict[str, str]], choices: list[str] | None) -> str:
         if choices:
             messages = [
                 *messages,
@@ -53,6 +69,11 @@ class GroqClient:
             data = response.json()
         except json.JSONDecodeError as exc:
             raise httpx.DecodingError("Groq returned invalid JSON.", request=response.request) from exc
+        usage = data.get("usage") if isinstance(data, dict) else None
+        if isinstance(usage, dict):
+            for token_type, key in (("input", "prompt_tokens"), ("output", "completion_tokens")):
+                if isinstance(usage.get(key), int):
+                    AI_TOKENS.labels("groq", token_type).inc(usage[key])
         returned_choices = data.get("choices") if isinstance(data, dict) else None
         choice = returned_choices[0] if isinstance(returned_choices, list) and returned_choices else None
         if not isinstance(choice, dict) or choice.get("finish_reason") != "stop":
