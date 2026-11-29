@@ -24,8 +24,14 @@ export function AboutPage() {
             Chat history stays in your browser&apos;s session storage and is sent
             with chat requests. Relevant note excerpts and content you summarize
             are sent to GroqCloud. Search embeddings run locally on the server
-            using Ollama and Chroma. The app uses no analytics or advertising
-            trackers.
+            using Ollama and Chroma. The app uses no advertising trackers.
+          </p>
+          <p>
+            Visits are counted with Umami, hosted on the same server. It sets no
+            cookies and stores nothing in your browser. It does not store your IP
+            address: it recognises returning visitors by a secret-salted hash of
+            your IP address and browser details. Browsers that send Do Not Track
+            are not counted.
           </p>
           <p>
             Groq may temporarily log inference data and retains usage metadata.
