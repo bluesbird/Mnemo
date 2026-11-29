@@ -30,8 +30,11 @@ export function AboutPage() {
             Visits are counted with Umami, hosted on the same server. It sets no
             cookies and stores nothing in your browser. It does not store your IP
             address: it recognises returning visitors by a secret-salted hash of
-            your IP address and browser details. Browsers that send Do Not Track
-            are not counted.
+            your IP address and browser details. With that hash it stores the
+            approximate location derived from the IP address (country, region,
+            city), browser, operating system, device type, screen size, language,
+            the pages viewed and the referring site. Browsers that send Do Not
+            Track are not counted.
           </p>
           <p>
             Groq may temporarily log inference data and retains usage metadata.
